@@ -15,6 +15,7 @@ import {
   Newspaper,
   RotateCcw,
   Sparkles,
+  Youtube,
 } from 'lucide-react';
 import {
   getRedirectResult,
@@ -70,6 +71,8 @@ import { EssentialVocabView } from './components/EssentialVocabView';
 import { ReadingView } from './components/ReadingView';
 import { ConversationView } from './components/ConversationView';
 import { ReviewSession } from './components/ReviewSession';
+import { VideoView } from './components/VideoView';
+import type { DailyVideoPick, VideoCategoryId } from './data/youtubeChannels';
 import { applySrsAnswer, dueSrsItems, seedSrsFromAnswered } from './utils/srs';
 import {
   dailyToSync,
@@ -101,6 +104,7 @@ const SECTION_META: Record<NavTab, { label: string; jp: string }> = {
   reading: { label: 'Reading Comprehension', jp: 'どっかい' },
   conversation: { label: 'Conversation & Expression', jp: 'かいわ と ひょうげん' },
   review: { label: 'Review Due Today', jp: 'ふくしゅう' },
+  video: { label: 'YouTube Daily Practice', jp: 'どうが' },
 };
 
 const TOP_MENU_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
@@ -116,10 +120,16 @@ const TOP_MENU_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }
   { id: 'reading', label: 'Reading', icon: <Newspaper className="h-3.5 w-3.5" /> },
   { id: 'conversation', label: 'Talk', icon: <MessageCircle className="h-3.5 w-3.5" /> },
   { id: 'review', label: 'Review', icon: <RotateCcw className="h-3.5 w-3.5" /> },
+  { id: 'video', label: 'Video', icon: <Youtube className="h-3.5 w-3.5" /> },
 ];
 
 export default function App() {
   const [tab, setTab] = useState<NavTab>('home');
+  const [videoFocus, setVideoFocus] = useState<{
+    category: VideoCategoryId | 'all';
+    channelId: string | null;
+    nonce: number;
+  }>({ category: 'all', channelId: null, nonce: 0 });
   const [quizInitialBook, setQuizInitialBook] = useState<BookId | 'all'>('all');
   const [quizInitialMode, setQuizInitialMode] = useState<'all' | 'mistakes' | 'daily10'>('all');
   const [quizInitialCategory, setQuizInitialCategory] = useState<TaskCategory | 'all'>('all');
@@ -737,6 +747,25 @@ export default function App() {
     updateDaily((prev) => incrementDailyOnce(prev, 'listening', `listening:${quizId}`));
   };
 
+  // YouTube/TikTok Done = +1 daily listening, unlimited (keeps counting
+  // past the target; replays count too — Lahiru asked for no cap).
+  const handleVideoDone = (_videoId: string) => {
+    updateDaily((prev) => incrementDaily(prev, 'listening', 1));
+  };
+
+  const handleWatchVideoPick = (pick: DailyVideoPick) => {
+    setVideoFocus((prev) => ({
+      category: pick.category,
+      channelId: pick.channel.id,
+      nonce: prev.nonce + 1,
+    }));
+    navigateTo('video');
+  };
+
+  const handleVideoPickDone = (pick: DailyVideoPick) => {
+    updateDaily((prev) => incrementDailyOnce(prev, 'listening', pick.key));
+  };
+
   const handleToggleLearnedKanji = (id: string) => {
     if (!progressRef.current.learnedKanji.includes(id)) {
       updateDaily((prev) => incrementDailyOnce(prev, 'kanji', `kanji:${id}`));
@@ -965,10 +994,10 @@ export default function App() {
             </div>
           </div>
 
-          {/* Row 2: All 12 App Menus Always Visible in a Compact 2x6 Top Grid */}
+          {/* Row 2: All 13 App Menus Always Visible in a Compact Top Grid */}
           <nav
             aria-label="Main navigation"
-            className="grid grid-cols-6 gap-1 border-t border-slate-100 px-2.5 py-1.5"
+            className="grid grid-cols-7 gap-1 border-t border-slate-100 px-2.5 py-1.5 sm:grid-cols-[repeat(13,minmax(0,1fr))]"
           >
             {TOP_MENU_ITEMS.map((item) => {
               const active = tab === item.id;
@@ -1014,6 +1043,8 @@ export default function App() {
               quizzes={quizzes}
               onReviewAnswer={handleReviewAnswer}
               dailySynced={Boolean(authUser) && syncStatus === 'synced' && !rulesPending}
+              onWatchVideo={handleWatchVideoPick}
+              onVideoPickDone={handleVideoPickDone}
               cloudSyncSlot={
                 <CloudSyncCard
                   user={authUser}
@@ -1110,6 +1141,14 @@ export default function App() {
               quizzes={quizzes}
               onReviewAnswer={handleReviewAnswer}
               onClose={() => navigateTo('home')}
+            />
+          )}
+          {tab === 'video' && (
+            <VideoView
+              initialCategory={videoFocus.category}
+              initialChannelId={videoFocus.channelId}
+              focusNonce={videoFocus.nonce}
+              onVideoDone={handleVideoDone}
             />
           )}
           {tab === 'audio' && (

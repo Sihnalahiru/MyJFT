@@ -25,6 +25,9 @@ import { JAPANESE_PARTICLES } from '../data/particlesAndPhrases';
 import { AUDITED_IMAGES, getAuditedImageUrl } from '../data/imageCatalog';
 import { PWAInstallButton } from './PWAInstallButton';
 import { DailyTargetCard } from './DailyTargetCard';
+import { TodaysVideoCard } from './TodaysVideoCard';
+import type { DailyVideoPick } from '../data/youtubeChannels';
+import { todayState } from '../utils/dailyTargets';
 import { ReviewSession } from './ReviewSession';
 import { dueSrsItems } from '../utils/srs';
 import { estimateScaledScore } from '../utils/mockScore';
@@ -46,7 +49,8 @@ export type NavTab =
   | 'essential'
   | 'reading'
   | 'conversation'
-  | 'review';
+  | 'review'
+  | 'video';
 
 export interface ResetSectionsSelection {
   quizzes: boolean;
@@ -73,6 +77,8 @@ interface DashboardViewProps {
   quizzes: NormalizedQuiz[];
   onReviewAnswer: (questionId: string, selected: string, correct: boolean) => void;
   dailySynced: boolean;
+  onWatchVideo: (pick: DailyVideoPick) => void;
+  onVideoPickDone: (pick: DailyVideoPick) => void;
 }
 
 interface RoadmapNode {
@@ -104,6 +110,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   quizzes,
   onReviewAnswer,
   dailySynced,
+  onWatchVideo,
+  onVideoPickDone,
 }) => {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -448,6 +456,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onNavigate={onNavigate}
         onAdjust={onAdjustDaily}
         synced={dailySynced}
+      />
+
+      {/* Today's YouTube picks (JFT + Kaiwa rotation) */}
+      <TodaysVideoCard
+        countedKeys={todayState(dailyState).counted}
+        onWatch={onWatchVideo}
+        onDone={onVideoPickDone}
       />
 
       {/* Google Login & Cross-Device Cloud Sync */}
