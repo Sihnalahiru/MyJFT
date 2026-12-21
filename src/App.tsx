@@ -8,11 +8,20 @@ import {
   Headphones,
   Home,
   Languages,
+  Layers,
   ListChecks,
   Loader2,
+  Newspaper,
   Sparkles,
 } from 'lucide-react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import type {
   AudioTrack,
@@ -32,8 +41,6 @@ import {
   db,
   formatQuotaErrorMessage,
   googleProvider,
-  handleFirestoreError,
-  OperationType,
   STUDY_LIMITS,
 } from './firebase';
 import {
@@ -55,6 +62,19 @@ import { AlphabetView } from './components/AlphabetView';
 import { AudioLibraryView } from './components/AudioLibraryView';
 import { GrammarLibraryView } from './components/GrammarLibraryView';
 import { VocabularyView } from './components/VocabularyView';
+import { EssentialVocabView } from './components/EssentialVocabView';
+import { ReadingView } from './components/ReadingView';
+import {
+  ensureDailyAtLeast,
+  incrementDaily,
+  incrementDailyOnce,
+  loadDailyTargets,
+  saveDailyTargets,
+  todayState,
+  type DailySection,
+  type DailyTargetState,
+} from './utils/dailyTargets';
+import { READING_PASSAGES } from './data/readingComprehension';
 import { AISenseiPopup, type SenseiContext } from './components/AISenseiPopup';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import type { SenseiMode } from './utils/localSensei';
@@ -68,6 +88,8 @@ const SECTION_META: Record<NavTab, { label: string; jp: string }> = {
   quiz: { label: 'Practice Quiz', jp: 'れんしゅう' },
   exam: { label: 'Mock Exam', jp: 'もぎしけん' },
   audio: { label: 'Audio Library', jp: 'おんせい' },
+  essential: { label: 'Essential Vocabulary', jp: 'ひっす ことば' },
+  reading: { label: 'Reading Comprehension', jp: 'どっかい' },
 };
 
 const TOP_MENU_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
@@ -79,6 +101,8 @@ const TOP_MENU_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }
   { id: 'quiz', label: 'Practice', icon: <ListChecks className="h-3.5 w-3.5" /> },
   { id: 'exam', label: 'Mock Exam', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
   { id: 'audio', label: 'Audio', icon: <Headphones className="h-3.5 w-3.5" /> },
+  { id: 'essential', label: 'Essential', icon: <Layers className="h-3.5 w-3.5" /> },
+  { id: 'reading', label: 'Reading', icon: <Newspaper className="h-3.5 w-3.5" /> },
 ];
 
 export default function App() {
@@ -97,6 +121,15 @@ export default function App() {
   const [grammarImages, setGrammarImages] = useState<GrammarImage[]>([]);
   const [vocabulary, setVocabulary] = useState<VocabRecord[]>([]);
   const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
+  const [daily, setDaily] = useState<DailyTargetState>(() => loadDailyTargets());
+
+  const updateDaily = (updater: (prev: DailyTargetState) => DailyTargetState) => {
+    setDaily((prev) => {
+      const next = updater(prev);
+      if (next !== prev) saveDailyTargets(next);
+      return next;
+    });
+  };
 
   const [senseiOpen, setSenseiOpen] = useState(false);
   const [senseiContext, setSenseiContext] = useState<SenseiContext>({
@@ -142,6 +175,24 @@ export default function App() {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
 
+  const formatSyncError = (err: unknown): string => {
+    const quotaMsg = formatQuotaErrorMessage(err);
+    if (quotaMsg) return quotaMsg;
+    const code =
+      err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+    const msg = err instanceof Error ? err.message : String(err);
+    if (code.includes('permission-denied') || msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+      return 'Cloud sync permission denied (අවසරය නැහැ). Sign in again with the same Google account; if it continues, the Firestore rules for this account need checking.';
+    }
+    if (code.includes('unavailable') || msg.toLowerCase().includes('offline')) {
+      return 'Cloud sync is offline right now — progress is saved on this device and will sync when you are back online.';
+    }
+    if (code.includes('unauthenticated')) {
+      return 'Google session expired. Please sign in again to resume cloud sync.';
+    }
+    return 'Could not sync progress to cloud right now. Progress is saved on this device.';
+  };
+
   const pushProgressToCloud = async (uid: string, data: UserProgress, force = false) => {
     const fp = progressFingerprint(data);
     if (!force && fp === lastUploadedFpRef.current) return;
@@ -158,8 +209,7 @@ export default function App() {
       setLastSyncedAt(formatSyncTime());
       setSyncStatus('synced');
     } catch (err) {
-      const quotaMsg = formatQuotaErrorMessage(err);
-      setSyncError(quotaMsg || 'Could not sync progress to cloud right now.');
+      setSyncError(formatSyncError(err));
       setSyncStatus('error');
     }
   };
@@ -246,19 +296,14 @@ export default function App() {
             setSyncStatus('synced');
           },
           (error) => {
-            const quotaMsg = formatQuotaErrorMessage(error);
-            if (quotaMsg) {
-              setSyncError(quotaMsg);
-              setSyncStatus('error');
-              return;
-            }
-            handleFirestoreError(error, OperationType.GET, path);
+            void path;
+            setSyncError(formatSyncError(error));
+            setSyncStatus(navigator.onLine ? 'error' : 'offline');
           },
         );
       } catch (err) {
         if (!active) return;
-        const quotaMsg = formatQuotaErrorMessage(err);
-        setSyncError(quotaMsg || 'Unable to connect to cloud sync.');
+        setSyncError(formatSyncError(err));
         setSyncStatus(navigator.onLine ? 'error' : 'offline');
       }
     }
@@ -385,8 +430,7 @@ export default function App() {
       } catch {
         // ignore
       }
-      const quotaMsg = formatQuotaErrorMessage(err);
-      setSyncError(quotaMsg || 'Reset locally; cloud update will retry when online.');
+      setSyncError(formatSyncError(err));
       setSyncStatus('error');
       return { cloudUpdated: false, offlineQueued: true };
     } finally {
@@ -396,21 +440,96 @@ export default function App() {
     }
   };
 
+  const authErrorMessage = (code: string): string => {
+    switch (code) {
+      case 'auth/unauthorized-domain':
+        return 'Google sign-in is not allowed for this site yet (මේ site එකට Google login අවසර නැහැ). Add sihnalahiru.github.io in Firebase Console > Authentication > Settings > Authorized domains, then try again.';
+      case 'auth/network-request-failed':
+        return 'Network error during Google sign-in (අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න). Check your connection and try again.';
+      case 'auth/operation-not-allowed':
+        return 'Google sign-in is not enabled for this app (Google login සක්‍රීය කර නැහැ). Enable Google in Firebase Console > Authentication > Sign-in method.';
+      case 'auth/popup-blocked':
+        return 'Browser blocked the Google sign-in popup. Trying redirect sign-in instead…';
+      case 'auth/too-many-requests':
+        return 'Too many sign-in attempts. Wait a few minutes and try again.';
+      default:
+        return 'Google sign-in failed. Please try again.';
+    }
+  };
+
+  const isStandalonePwa = () =>
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
+
+  // Complete a redirect sign-in (used on iOS Home Screen PWAs where popups fail)
+  useEffect(() => {
+    let active = true;
+    getRedirectResult(auth)
+      .then((result) => {
+        if (active && result?.user) {
+          setSyncError(null);
+          setSyncStatus('syncing');
+        }
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        const code =
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code: unknown }).code)
+            : '';
+        if (code && code !== 'auth/no-auth-event') {
+          setSyncError(authErrorMessage(code));
+          setSyncStatus('error');
+        }
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleGoogleSignIn = async () => {
     setSyncError(null);
+    // Popups are unreliable inside an installed iOS PWA — go straight to redirect.
+    if (isStandalonePwa()) {
+      try {
+        await signInWithRedirect(auth, googleProvider);
+      } catch (err: unknown) {
+        const code =
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code: unknown }).code)
+            : '';
+        setSyncError(authErrorMessage(code));
+        setSyncStatus('error');
+      }
+      return;
+    }
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: unknown) {
       const code =
         err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      if (code === 'auth/cancelled-popup-request') {
         return;
       }
-      setSyncError(
-        code === 'auth/popup-blocked'
-          ? 'Browser blocked the Google sign-in popup. Please allow popups and try again.'
-          : 'Google sign-in failed. Please try again.',
-      );
+      if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user') {
+        // Popup route failed in this browser — fall back to a full-page redirect.
+        try {
+          setSyncError(authErrorMessage('auth/popup-blocked'));
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr: unknown) {
+          const rCode =
+            redirectErr && typeof redirectErr === 'object' && 'code' in redirectErr
+              ? String((redirectErr as { code: unknown }).code)
+              : '';
+          setSyncError(authErrorMessage(rCode || code));
+          setSyncStatus('error');
+          return;
+        }
+      }
+      setSyncError(authErrorMessage(code));
       setSyncStatus('error');
     }
   };
@@ -499,6 +618,7 @@ export default function App() {
   };
 
   const handleAnswer = (quizId: string, selected: string, correct: boolean) => {
+    const alreadyAnswered = Boolean(progressRef.current.answered[quizId]);
     updateProgress((prev) => ({
       ...prev,
       answered: {
@@ -506,9 +626,27 @@ export default function App() {
         [quizId]: { selected, correct, timestamp: Date.now() },
       },
     }));
+    if (quizId.startsWith('reading-')) {
+      // A reading passage counts once per day, when all its questions are answered.
+      const passage = READING_PASSAGES.find((p) => p.questions.some((q) => q.id === quizId));
+      if (passage) {
+        const answeredIds = new Set(Object.keys(progressRef.current.answered));
+        answeredIds.add(quizId);
+        if (passage.questions.every((q) => answeredIds.has(q.id))) {
+          updateDaily((prev) =>
+            incrementDailyOnce(prev, 'reading', `reading-passage:${passage.id}`),
+          );
+        }
+      }
+    } else if (!alreadyAnswered) {
+      updateDaily((prev) => incrementDailyOnce(prev, 'quiz', `quiz:${quizId}`));
+    }
   };
 
   const handleToggleLearnedKanji = (id: string) => {
+    if (!progressRef.current.learnedKanji.includes(id)) {
+      updateDaily((prev) => incrementDailyOnce(prev, 'kanji', `kanji:${id}`));
+    }
     updateProgress((prev) => {
       const exists = prev.learnedKanji.includes(id);
       return {
@@ -546,6 +684,9 @@ export default function App() {
   };
 
   const handleToggleMasteredVocab = (id: string) => {
+    if (!(progressRef.current.vocabMastered || []).includes(id)) {
+      updateDaily((prev) => incrementDailyOnce(prev, 'vocab', `vocab:${id}`));
+    }
     updateProgress((prev) => {
       const current = prev.vocabMastered || [];
       const exists = current.includes(id);
@@ -579,7 +720,11 @@ export default function App() {
               ? 'Irodori A1–A2 grammar patterns and 13 essential Japanese particles with conversation examples.'
               : tab === 'quiz'
                 ? `Practice quizzes answered: ${Object.keys(progress.answered).length}/${quizzes.length}.`
-                : tab === 'audio'
+                : tab === 'essential'
+                  ? 'Essential Vocabulary Groups: time/dates, counters, places, food, family/body, weather and transport words with Sinhala meanings.'
+                  : tab === 'reading'
+                    ? 'Reading Comprehension: notices, messages and forms/tickets with Sinhala explanations.'
+                    : tab === 'audio'
                   ? `Official Irodori MP3 audio library (${audioTracks.length} grammar & vocabulary tracks).`
                   : `JFT-Basic roadmap overview. Answered: ${Object.keys(progress.answered).length}/${quizzes.length}, Kanji: ${progress.learnedKanji.length}/${kanji.length}, Kana: ${progress.kanaMastered.length}/${alphabet.length}.`;
     openSenseiWithContext(label, `${label} Quick Review`, defaultText, 'review');
@@ -590,6 +735,12 @@ export default function App() {
       ...prev,
       mockExams: [record, ...prev.mockExams].slice(0, 20),
     }));
+    // A finished mock fills today's quiz target (its answers may already count).
+    updateDaily((prev) => ensureDailyAtLeast(prev, 'quiz', Math.min(20, record.total)));
+  };
+
+  const handleAdjustDaily = (section: DailySection, delta: number) => {
+    updateDaily((prev) => incrementDaily(prev, section, delta));
   };
 
   const handleStartBookQuiz = (bookId: BookId) => {
@@ -716,10 +867,10 @@ export default function App() {
             </div>
           </div>
 
-          {/* Row 2: All 8 App Menus Always Visible in a Compact 2x4 Top Grid */}
+          {/* Row 2: All 10 App Menus Always Visible in a Compact 2x5 Top Grid */}
           <nav
             aria-label="Main navigation"
-            className="grid grid-cols-4 gap-1 border-t border-slate-100 px-2.5 py-1.5"
+            className="grid grid-cols-5 gap-1 border-t border-slate-100 px-2.5 py-1.5"
           >
             {TOP_MENU_ITEMS.map((item) => {
               const active = tab === item.id;
@@ -760,6 +911,8 @@ export default function App() {
                 }
               }}
               onResetSections={handleResetSections}
+              dailyState={daily}
+              onAdjustDaily={handleAdjustDaily}
               cloudSyncSlot={
                 <CloudSyncCard
                   user={authUser}
@@ -781,6 +934,10 @@ export default function App() {
               alphabet={alphabet}
               mastered={progress.kanaMastered}
               onToggleMastered={handleToggleMasteredKana}
+              roundsToday={todayState(daily).counts.alphabetRounds}
+              onCompleteRound={() =>
+                updateDaily((prev) => incrementDaily(prev, 'alphabetRounds', 1))
+              }
             />
           )}
           {tab === 'vocabulary' && (
@@ -835,6 +992,13 @@ export default function App() {
               }
             />
           )}
+          {tab === 'essential' && (
+            <EssentialVocabView
+              mastered={progress.vocabMastered || []}
+              onToggleMastered={handleToggleMasteredVocab}
+            />
+          )}
+          {tab === 'reading' && <ReadingView progress={progress} onAnswer={handleAnswer} />}
           {tab === 'audio' && <AudioLibraryView tracks={audioTracks} />}
         </main>
 

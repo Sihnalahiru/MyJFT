@@ -24,6 +24,10 @@ import { GRAMMAR_NOTES } from '../data/grammarNotes';
 import { JAPANESE_PARTICLES } from '../data/particlesAndPhrases';
 import { AUDITED_IMAGES, getAuditedImageUrl } from '../data/imageCatalog';
 import { PWAInstallButton } from './PWAInstallButton';
+import { DailyTargetCard } from './DailyTargetCard';
+import type { DailySection, DailyTargetState } from '../utils/dailyTargets';
+import { ESSENTIAL_VOCABULARY } from '../data/essentialVocabulary';
+import { READING_PASSAGES } from '../data/readingComprehension';
 import homeHeroBanner from '../assets/images/home_hero_japan_1797848211591.jpg';
 
 export type NavTab =
@@ -34,7 +38,9 @@ export type NavTab =
   | 'grammar'
   | 'quiz'
   | 'exam'
-  | 'audio';
+  | 'audio'
+  | 'essential'
+  | 'reading';
 
 export interface ResetSectionsSelection {
   quizzes: boolean;
@@ -56,6 +62,8 @@ interface DashboardViewProps {
     sections: ResetSectionsSelection,
   ) => Promise<{ cloudUpdated: boolean; offlineQueued: boolean }>;
   cloudSyncSlot?: React.ReactNode;
+  dailyState: DailyTargetState;
+  onAdjustDaily: (section: DailySection, delta: number) => void;
 }
 
 interface RoadmapNode {
@@ -82,6 +90,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onImportProgress,
   onResetSections,
   cloudSyncSlot,
+  dailyState,
+  onAdjustDaily,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
@@ -178,6 +188,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       offsetClass: 'self-start ml-6 sm:ml-10',
       action: () => onNavigate('vocabulary'),
       accent: 'bg-teal-500 text-white border-teal-600',
+    },
+    {
+      id: 'essential',
+      unit: 'Unit 2B · Essential Words',
+      title: 'Essential Vocabulary Groups',
+      jp: 'ひっす ことば',
+      meta: `${ESSENTIAL_VOCABULARY.length} words · 7 categories · flashcards`,
+      progressPct: Math.round(
+        (ESSENTIAL_VOCABULARY.filter((w) => (progress.vocabMastered || []).includes(w.id)).length /
+          Math.max(1, ESSENTIAL_VOCABULARY.length)) *
+          100,
+      ),
+      done:
+        ESSENTIAL_VOCABULARY.filter((w) => (progress.vocabMastered || []).includes(w.id))
+          .length >= ESSENTIAL_VOCABULARY.length,
+      icon: <Sparkles className="h-6 w-6" />,
+      offsetClass: 'self-end mr-6 sm:mr-10',
+      action: () => onNavigate('essential'),
+      accent: 'bg-teal-600 text-white border-teal-700',
+    },
+    {
+      id: 'reading',
+      unit: 'Unit 2C · Reading',
+      title: 'Reading Comprehension',
+      jp: 'どっかい',
+      meta: `${READING_PASSAGES.length} passages · notices, messages, tickets`,
+      progressPct: Math.round(
+        (READING_PASSAGES.flatMap((p) => p.questions).filter((q) => progress.answered[q.id])
+          .length /
+          Math.max(1, READING_PASSAGES.reduce((n, p) => n + p.questions.length, 0))) *
+          100,
+      ),
+      done:
+        READING_PASSAGES.flatMap((p) => p.questions).filter((q) => progress.answered[q.id])
+          .length >= READING_PASSAGES.reduce((n, p) => n + p.questions.length, 0),
+      icon: <FileText className="h-6 w-6" />,
+      offsetClass: 'self-start ml-6 sm:ml-10',
+      action: () => onNavigate('reading'),
+      accent: 'bg-sky-600 text-white border-sky-700',
     },
     {
       id: 'grammar',
@@ -354,6 +403,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
         </div>
       </section>
+
+      {/* Daily targets + 30-day plan */}
+      <DailyTargetCard
+        state={dailyState}
+        progress={progress}
+        overallPct={overallPct}
+        onNavigate={onNavigate}
+        onAdjust={onAdjustDaily}
+      />
 
       {/* Google Login & Cross-Device Cloud Sync */}
       {cloudSyncSlot}

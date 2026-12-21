@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Volume2 } from 'lucide-react';
+import { Check, Repeat2, Volume2 } from 'lucide-react';
 import type { KanaEntry } from '../types';
 import { shuffleArray } from '../utils/format';
 import { speakJapanese } from '../utils/speech';
@@ -10,6 +10,9 @@ interface AlphabetViewProps {
   alphabet: KanaEntry[];
   mastered: string[];
   onToggleMastered: (hiragana: string) => void;
+  /** Full-chart rounds completed today (daily target is 2). */
+  roundsToday: number;
+  onCompleteRound: () => void;
 }
 
 type ScriptMode = 'hiragana' | 'katakana' | 'both';
@@ -19,6 +22,8 @@ export const AlphabetView: React.FC<AlphabetViewProps> = ({
   alphabet,
   mastered,
   onToggleMastered,
+  roundsToday,
+  onCompleteRound,
 }) => {
   const [script, setScript] = useState<ScriptMode>('both');
   const [mode, setMode] = useState<ViewMode>('chart');
@@ -145,6 +150,36 @@ export const AlphabetView: React.FC<AlphabetViewProps> = ({
           </div>
         </div>
       </div>
+
+      <section className="rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-50/80 to-white p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-bold text-slate-900">Daily alphabet rounds</div>
+            <p className="font-si text-[11px] text-slate-600">
+              සම්පූර්ණ Hiragana + Katakana chart එක කියවලා ඉවර වුණාම ඔබන්න — දවසට 2 වරක්
+            </p>
+          </div>
+          <span className="font-mono-num shrink-0 rounded-2xl bg-teal-100 px-3 py-1.5 text-sm font-bold text-teal-900">
+            {Math.min(roundsToday, 2)}/2{roundsToday > 2 ? ` (+${roundsToday - 2})` : ''}
+          </span>
+        </div>
+        <div className="mt-3 flex gap-2">
+          {[1, 2].map((n) => (
+            <span
+              key={n}
+              className={`h-2.5 flex-1 rounded-full ${roundsToday >= n ? 'bg-teal-500' : 'bg-teal-100'}`}
+            />
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={onCompleteRound}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-600 py-3 text-sm font-bold text-white shadow-xs transition active:scale-[0.99] hover:bg-teal-500"
+        >
+          <Repeat2 className="h-4 w-4" />
+          Full chart round complete (Hiragana + Katakana)
+        </button>
+      </section>
 
       {mode === 'write' ? (
         <div className="space-y-4">
