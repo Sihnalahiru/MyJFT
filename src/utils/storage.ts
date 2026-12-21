@@ -7,6 +7,7 @@ const DEFAULT_PROGRESS: UserProgress = {
   learnedKanji: [],
   reviewKanji: [],
   kanaMastered: [],
+  vocabMastered: [],
   mockExams: [],
 };
 
@@ -20,6 +21,7 @@ export function loadProgress(): UserProgress {
       learnedKanji: Array.isArray(parsed.learnedKanji) ? parsed.learnedKanji : [],
       reviewKanji: Array.isArray(parsed.reviewKanji) ? parsed.reviewKanji : [],
       kanaMastered: Array.isArray(parsed.kanaMastered) ? parsed.kanaMastered : [],
+      vocabMastered: Array.isArray(parsed.vocabMastered) ? parsed.vocabMastered : [],
       mockExams: Array.isArray(parsed.mockExams) ? parsed.mockExams : [],
     };
   } catch {

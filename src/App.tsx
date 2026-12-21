@@ -2,19 +2,14 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
-  ChevronRight,
   ClipboardCheck,
-  ExternalLink,
   FileText,
-  GraduationCap,
   Headphones,
   Home,
   Languages,
   ListChecks,
   Loader2,
-  MoreHorizontal,
   Sparkles,
-  X,
 } from 'lucide-react';
 import type {
   AudioTrack,
@@ -49,7 +44,16 @@ const SECTION_META: Record<NavTab, { label: string; jp: string }> = {
   audio: { label: 'Audio Library', jp: 'おんせい' },
 };
 
-const LEARN_TABS: NavTab[] = ['alphabet', 'vocabulary', 'kanji', 'grammar', 'audio'];
+const TOP_MENU_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
+  { id: 'home', label: 'Home', icon: <Home className="h-3.5 w-3.5" /> },
+  { id: 'alphabet', label: 'Alphabet', icon: <Languages className="h-3.5 w-3.5" /> },
+  { id: 'vocabulary', label: 'Vocab', icon: <Sparkles className="h-3.5 w-3.5" /> },
+  { id: 'kanji', label: 'Kanji', icon: <BookOpen className="h-3.5 w-3.5" /> },
+  { id: 'grammar', label: 'Grammar', icon: <FileText className="h-3.5 w-3.5" /> },
+  { id: 'quiz', label: 'Practice', icon: <ListChecks className="h-3.5 w-3.5" /> },
+  { id: 'exam', label: 'Mock Exam', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
+  { id: 'audio', label: 'Audio', icon: <Headphones className="h-3.5 w-3.5" /> },
+];
 
 export default function App() {
   const [tab, setTab] = useState<NavTab>('home');
@@ -66,7 +70,6 @@ export default function App() {
   const [vocabulary, setVocabulary] = useState<VocabRecord[]>([]);
   const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
 
-  const [activeSheet, setActiveSheet] = useState<'none' | 'learn' | 'more'>('none');
   const [senseiOpen, setSenseiOpen] = useState(false);
   const [senseiContext, setSenseiContext] = useState<SenseiContext>({
     section: 'MyJFT Study',
@@ -130,7 +133,6 @@ export default function App() {
 
   const navigateTo = (next: NavTab) => {
     if (next === 'quiz' && tab !== 'quiz') setQuizInitialBook('all');
-    setActiveSheet('none');
     setTab(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -202,12 +204,11 @@ export default function App() {
   };
 
   const openSenseiWithContext = (section: string, topic = '', studiedText = '') => {
-    setActiveSheet('none');
     setSenseiContext({ section, topic, studiedText });
     setSenseiOpen(true);
   };
 
-  const openFloatingSensei = () => {
+  const openTopSensei = () => {
     const label = SECTION_META[tab].label;
     const defaultText =
       tab === 'alphabet'
@@ -235,7 +236,6 @@ export default function App() {
 
   const handleStartBookQuiz = (bookId: BookId) => {
     setQuizInitialBook(bookId);
-    setActiveSheet('none');
     setTab('quiz');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -262,103 +262,91 @@ export default function App() {
     );
   }
 
-  const learnItems: Array<{
-    id: NavTab;
-    title: string;
-    subtitle: string;
-    meta: string;
-    icon: React.ReactNode;
-    accent: string;
-  }> = [
-    {
-      id: 'alphabet',
-      title: 'Alphabet & Tracing',
-      subtitle: 'ひらがな・かたかな・ScriptPad',
-      meta: `${progress.kanaMastered.length}/${alphabet.length}`,
-      icon: <Languages className="h-5 w-5" />,
-      accent: 'bg-emerald-50 text-emerald-700',
-    },
-    {
-      id: 'vocabulary',
-      title: 'Vocabulary',
-      subtitle: '54 lessons · Images & MP3 audio',
-      meta: `${vocabulary.length} words`,
-      icon: <Sparkles className="h-5 w-5" />,
-      accent: 'bg-teal-50 text-teal-700',
-    },
-    {
-      id: 'kanji',
-      title: 'Kanji 400 Studio',
-      subtitle: 'Visuals, strokes & Sinhala stories',
-      meta: `${progress.learnedKanji.length}/${kanji.length}`,
-      icon: <BookOpen className="h-5 w-5" />,
-      accent: 'bg-sky-50 text-sky-700',
-    },
-    {
-      id: 'grammar',
-      title: 'Grammar & Particles',
-      subtitle: '29 patterns · 13 particles · 5 ex each',
-      meta: `${grammarImages.length} photos`,
-      icon: <FileText className="h-5 w-5" />,
-      accent: 'bg-amber-50 text-amber-700',
-    },
-    {
-      id: 'audio',
-      title: 'Audio Library',
-      subtitle: 'Official Irodori grammar & vocab MP3',
-      meta: `${audioTracks.length} MP3s`,
-      icon: <Headphones className="h-5 w-5" />,
-      accent: 'bg-indigo-50 text-indigo-700',
-    },
-  ];
-
-  const isLearnActive = LEARN_TABS.includes(tab);
-
   return (
     <div className="min-h-screen bg-slate-100">
       {/* Pure Mobile-First iOS / Android App Shell */}
       <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-slate-50 shadow-sm sm:border-x sm:border-slate-200">
-        {/* Sticky Mobile App Header with Back Button on Sub-Pages */}
-        <header className="safe-top sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3.5 pb-2.5 backdrop-blur">
-          <div className="flex min-w-0 items-center gap-2">
-            {tab !== 'home' ? (
-              <button
-                onClick={() => navigateTo('home')}
-                aria-label="Back to Home"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition active:scale-95 hover:bg-slate-100"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-            ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500 font-jp text-base font-bold text-white shadow-xs">
-                日
-              </div>
-            )}
+        {/* Sticky Top Header + All 8 Navigation Menus (No Bottom Bar) */}
+        <header className="safe-top sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+          {/* Row 1: Brand / Back Button + AI Sensei / Exit CBT */}
+          <div className="flex items-center justify-between gap-2 px-3.5 pb-2 pt-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {tab !== 'home' ? (
+                <button
+                  onClick={() => navigateTo('home')}
+                  aria-label="Back to Home"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition active:scale-95 hover:bg-slate-100"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+              ) : (
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500 font-jp text-sm font-bold text-white shadow-xs">
+                  日
+                </div>
+              )}
 
-            <button onClick={() => navigateTo('home')} className="min-w-0 text-left">
-              <div className="truncate text-sm font-bold leading-tight tracking-tight text-slate-900">
-                {tab === 'home' ? (
-                  <span className="text-emerald-600">MyJFT</span>
-                ) : (
-                  SECTION_META[tab].label
-                )}
-              </div>
-              <div className="truncate font-jp text-[10px] font-medium text-slate-400">
-                {tab === 'home' ? 'Irodori · JFT-Basic' : SECTION_META[tab].jp}
-              </div>
-            </button>
+              <button onClick={() => navigateTo('home')} className="min-w-0 text-left">
+                <div className="truncate text-sm font-bold leading-tight tracking-tight text-slate-900">
+                  {tab === 'home' ? (
+                    <span className="text-emerald-600">MyJFT</span>
+                  ) : (
+                    SECTION_META[tab].label
+                  )}
+                </div>
+                <div className="truncate font-jp text-[10px] font-medium text-slate-400">
+                  {tab === 'home' ? 'Irodori · JFT-Basic' : SECTION_META[tab].jp}
+                </div>
+              </button>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {tab !== 'exam' ? (
+                <button
+                  onClick={openTopSensei}
+                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs transition active:scale-95 hover:bg-emerald-500"
+                  title="AI Sensei Review"
+                >
+                  <span className="text-xs leading-none">🧑‍🏫</span>
+                  <span>Sensei</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => navigateTo('home')}
+                  className="rounded-xl bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-white transition active:scale-95"
+                >
+                  Exit CBT
+                </button>
+              )}
+            </div>
           </div>
 
-          <button
-            onClick={() => navigateTo(tab === 'exam' ? 'home' : 'exam')}
-            className="shrink-0 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition active:scale-95"
+          {/* Row 2: All 8 App Menus Always Visible in a Compact 2x4 Top Grid */}
+          <nav
+            aria-label="Main navigation"
+            className="grid grid-cols-4 gap-1 border-t border-slate-100 px-2.5 py-1.5"
           >
-            {tab === 'exam' ? 'Exit CBT' : 'Paper 01–16'}
-          </button>
+            {TOP_MENU_ITEMS.map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => navigateTo(item.id)}
+                  className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] font-semibold transition active:scale-95 ${
+                    active
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-slate-50 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+                  }`}
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
         </header>
 
-        {/* Scrollable Mobile Content Area */}
-        <main className="flex-1 px-3.5 pb-28 pt-4 sm:px-4">
+        {/* Scrollable Full-Height Content Area (No Fixed Bottom Bar!) */}
+        <main className="safe-bottom flex-1 px-3.5 pb-10 pt-4 sm:px-4">
           {tab === 'home' && (
             <DashboardView
               summary={summary}
@@ -418,249 +406,12 @@ export default function App() {
           {tab === 'audio' && <AudioLibraryView tracks={audioTracks} />}
         </main>
 
-        {/* Universal AI Sensei Floating Button (available on all sections EXCEPT Mock Exam) */}
-        {tab !== 'exam' && activeSheet === 'none' && (
-          <button
-            onClick={openFloatingSensei}
-            className="fixed bottom-20 right-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-lg ring-2 ring-white transition active:scale-95 hover:bg-emerald-500"
-            title="AI Sensei Review"
-          >
-            <span className="text-sm leading-none">🧑‍🏫</span>
-            <span>AI Sensei</span>
-          </button>
-        )}
-
-        {/* Universal AI Sensei Popup Modal */}
+        {/* Universal AI Sensei Popup Modal (available on all sections EXCEPT Mock Exam) */}
         <AISenseiPopup
           open={senseiOpen && tab !== 'exam'}
           context={senseiContext}
           onClose={() => setSenseiOpen(false)}
         />
-
-        {/* In-App Bottom Sheet: Learn / More */}
-        {activeSheet !== 'none' && (
-          <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 pt-8 backdrop-blur-[1px]"
-            onClick={() => setActiveSheet('none')}
-          >
-            <div
-              className="flex max-h-[82dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Pinned Sheet Header (always visible) */}
-              <div className="shrink-0 border-b border-slate-100 px-4 pb-2.5 pt-2.5">
-                <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-slate-200" />
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-base font-bold text-slate-900">
-                      {activeSheet === 'learn' ? 'Study Modules' : 'All Sections & Tools'}
-                    </h2>
-                    <p className="truncate text-[11px] text-slate-500">
-                      {activeSheet === 'learn'
-                        ? 'Pick a lesson studio to continue studying'
-                        : 'Quick jump to any MyJFT section or resource'}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setActiveSheet('none')}
-                    aria-label="Close menu"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition active:scale-95 hover:bg-slate-200"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Scrollable Sheet Body */}
-              <div className="safe-bottom flex-1 overflow-y-auto px-4 pt-3">
-                {activeSheet === 'learn' ? (
-                  <div className="space-y-2 pb-2">
-                    {learnItems.map((item) => {
-                      const selected = tab === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          onClick={() => navigateTo(item.id)}
-                          className={`flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition active:scale-[0.99] ${
-                            selected
-                              ? 'border-emerald-400 bg-emerald-50/70'
-                              : 'border-slate-200 bg-white hover:border-emerald-300'
-                          }`}
-                        >
-                          <div
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.accent}`}
-                          >
-                            {item.icon}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-sm font-bold text-slate-900">{item.title}</div>
-                            <div className="truncate text-[11px] text-slate-500">
-                              {item.subtitle}
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1">
-                            <span className="font-mono-num text-[11px] font-semibold text-emerald-700">
-                              {item.meta}
-                            </span>
-                            <ChevronRight className="h-4 w-4 text-slate-400" />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 pb-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      {learnItems.map((item) => {
-                        const selected = tab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            onClick={() => navigateTo(item.id)}
-                            className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left transition active:scale-[0.99] ${
-                              selected
-                                ? 'border-emerald-400 bg-emerald-50/70'
-                                : 'border-slate-200 bg-white hover:border-emerald-300'
-                            }`}
-                          >
-                            <div
-                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${item.accent}`}
-                            >
-                              {item.icon}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-bold text-slate-900">
-                                {item.title}
-                              </div>
-                              <div className="font-mono-num truncate text-[10px] font-semibold text-emerald-700">
-                                {item.meta}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                      <button
-                        onClick={() => navigateTo('quiz')}
-                        className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left transition active:scale-[0.99] ${
-                          tab === 'quiz'
-                            ? 'border-emerald-400 bg-emerald-50/70'
-                            : 'border-slate-200 bg-white hover:border-emerald-300'
-                        }`}
-                      >
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                          <ListChecks className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-bold text-slate-900">Practice</div>
-                          <div className="font-mono-num truncate text-[10px] font-semibold text-emerald-700">
-                            {quizzes.length} Qs
-                          </div>
-                        </div>
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={() => navigateTo('exam')}
-                      className="flex w-full items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 transition active:scale-[0.99]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <ClipboardCheck className="h-4 w-4 text-emerald-600" />
-                        Mock Exams (Paper 01–16 · 50Q · 60m)
-                      </span>
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-
-                    {tab !== 'exam' && (
-                      <button
-                        onClick={openFloatingSensei}
-                        className="flex w-full items-center justify-between rounded-2xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white transition active:scale-[0.99]"
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className="text-sm">🧑‍🏫</span>
-                          Open AI Sensei Review
-                        </span>
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    )}
-
-                    <a
-                      href="https://www.irodori.jpf.go.jp/en/resources.html"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700"
-                    >
-                      <span>Official Irodori Resources (irodori.jpf.go.jp)</span>
-                      <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-                    </a>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Crisp Native 5-Tab iOS / Android Bottom Navigation Bar (No Horizontal Scroll) */}
-        <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg border-t border-slate-200 bg-white/95 px-2 pt-1.5 backdrop-blur">
-          <div className="grid grid-cols-5 gap-1">
-            <button
-              onClick={() => navigateTo('home')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition active:scale-95 ${
-                tab === 'home' && activeSheet === 'none'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-500'
-              }`}
-            >
-              <Home className="h-5 w-5" />
-              <span>Home</span>
-            </button>
-
-            <button
-              onClick={() => setActiveSheet((s) => (s === 'learn' ? 'none' : 'learn'))}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition active:scale-95 ${
-                isLearnActive || activeSheet === 'learn'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-500'
-              }`}
-            >
-              <GraduationCap className="h-5 w-5" />
-              <span>Learn</span>
-            </button>
-
-            <button
-              onClick={() => navigateTo('quiz')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition active:scale-95 ${
-                tab === 'quiz' && activeSheet === 'none'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-500'
-              }`}
-            >
-              <ListChecks className="h-5 w-5" />
-              <span>Practice</span>
-            </button>
-
-            <button
-              onClick={() => navigateTo('exam')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition active:scale-95 ${
-                tab === 'exam' && activeSheet === 'none'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-500'
-              }`}
-            >
-              <ClipboardCheck className="h-5 w-5" />
-              <span>Mock Exam</span>
-            </button>
-
-            <button
-              onClick={() => setActiveSheet((s) => (s === 'more' ? 'none' : 'more'))}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition active:scale-95 ${
-                activeSheet === 'more' ? 'bg-emerald-50 text-emerald-700' : 'text-slate-500'
-              }`}
-            >
-              <MoreHorizontal className="h-5 w-5" />
-              <span>More</span>
-            </button>
-          </div>
-        </nav>
       </div>
     </div>
   );
