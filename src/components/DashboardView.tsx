@@ -360,8 +360,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       id: 'mock',
       unit: 'Final Boss · JFT-Basic',
       title: 'Real CBT Mock Exams',
-      jp: 'もぎしけん（Paper 01–16）',
-      meta: 'Paper 01–16 · 50Q · 60m CBT · 250 pt',
+      jp: 'もぎしけん（Paper 01–17）',
+      meta: 'Paper 01–17 · 50Q · 60m CBT · 250 pt',
       progressPct: bestScaled > 0 ? Math.min(100, Math.round((bestScaled / 250) * 100)) : 0,
       done: bestScaled >= 200,
       icon: <ClipboardCheck className="h-6 w-6" />,
@@ -702,7 +702,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
         {progress.mockExams.length === 0 ? (
           <p className="text-xs text-slate-500">
-            No mock exams yet. Complete any of Paper 01–16 (50Q · 60m) to track your 250-point score.
+            No mock exams yet. Complete any of Paper 01–17 (50Q · 60m) to track your 250-point score.
           </p>
         ) : (
           <div className="divide-y divide-slate-100">

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, RotateCcw, Shuffle, Volume2, XCircle } from 'lucide-react';
 import { KANJI_PAPER_QUESTIONS, KANJI_PAPER_TITLE, KANJI_PAPER_TITLE_SI } from '../data/kanjiPaper';
 import { speakJapanese } from '../utils/speech';
@@ -8,22 +8,16 @@ interface KanjiPaperQuizProps {
   onAnswer?: (quizId: string, selected: string, correct: boolean) => void;
 }
 
-/** 📌 Kanji Paper Update — 39 kanji reading/meaning questions, unlimited replay. */
+/** Kanji study notes — 39 reading/meaning items as given, no score, unlimited replay. */
 export const KanjiPaperQuiz: React.FC<KanjiPaperQuizProps> = ({ onAnswer }) => {
   const [order, setOrder] = useState<number[]>(() => KANJI_PAPER_QUESTIONS.map((_, i) => i));
   const [pos, setPos] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
-  const [score, setScore] = useState(0);
-  const [answeredCount, setAnsweredCount] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [finished, setFinished] = useState(false);
 
   const q = KANJI_PAPER_QUESTIONS[order[pos]];
   const total = KANJI_PAPER_QUESTIONS.length;
-  const progress = useMemo(
-    () => Math.round((answeredCount / total) * 100),
-    [answeredCount, total],
-  );
 
   const restart = (shuffle: boolean) => {
     setOrder(
@@ -33,8 +27,6 @@ export const KanjiPaperQuiz: React.FC<KanjiPaperQuizProps> = ({ onAnswer }) => {
     );
     setPos(0);
     setSelected(null);
-    setScore(0);
-    setAnsweredCount(0);
     setShowHint(false);
     setFinished(false);
   };
@@ -43,8 +35,6 @@ export const KanjiPaperQuiz: React.FC<KanjiPaperQuizProps> = ({ onAnswer }) => {
     if (selected !== null || finished) return;
     setSelected(idx);
     const correct = idx === q.correctIndex;
-    if (correct) setScore((s) => s + 1);
-    setAnsweredCount((c) => c + 1);
     onAnswer?.(q.id, q.options[idx].text, correct);
   };
 
@@ -87,23 +77,15 @@ export const KanjiPaperQuiz: React.FC<KanjiPaperQuizProps> = ({ onAnswer }) => {
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-3">
-        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-amber-100">
-          <div
-            className="h-full rounded-full bg-amber-500 transition-all duration-500"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-        <span className="font-mono-num text-xs font-semibold text-amber-900">
-          {finished ? total : pos + 1}/{total} · Score {score}
-        </span>
+      <div className="font-mono-num mt-3 text-xs font-semibold text-amber-900">
+        {finished ? total : pos + 1}/{total}
       </div>
 
       {finished ? (
         <div className="mt-4 rounded-2xl border border-amber-200 bg-white/80 p-5 text-center">
           <div className="text-3xl">🎉</div>
           <p className="font-si mt-2 text-base font-bold text-slate-900">
-            ඉවරයි! ලකුණු {score}/{total}
+            ඉවරයි! සටහන් {total}ම බැලුවා.
           </p>
           <p className="font-si mt-1 text-sm text-slate-600">
             වැරදුණු ප්‍රශ්න Review එකට add වුණා. ආයෙත් practice කරන්න පුළුවන් — cap එකක් නෑ.

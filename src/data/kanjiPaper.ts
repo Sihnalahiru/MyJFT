@@ -91,7 +91,7 @@ speakText,
 }),
 );
 
-export const KANJI_PAPER_TITLE = '📌 Kanji Paper Update';
+export const KANJI_PAPER_TITLE = '📚 කන්ජි අධ්‍යයන සටහන්';
 export const KANJI_PAPER_TITLE_SI = 'කන්ජි ප්‍රශ්න · නිවැරදි කියවීම / අදහස තෝරන්න';
 
 /** Kanji words from the 39 questions, for the Paper Notes panel. */
@@ -159,7 +159,7 @@ export const KANJI_PAPER_NOTES: UmiNote[] = [
 export const KANJI_PAPER_MOCK: NormalizedQuiz[] = KANJI_PAPER_QUESTIONS.map((q, i) => ({
 quiz_id: `kanjipaper_sv_${String(i + 1).padStart(2, '0')}`,
 book_id: 'elem1',
-book_label: 'Kanji Paper Update',
+book_label: 'කන්ජි සටහන්',
 lesson: 1,
 can_do_id: 'kanji_paper',
 can_do_title_sinhala: 'කන්ජි පදවල නිවැරදි කියවීම හෝ අදහස තෝරන්න',

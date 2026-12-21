@@ -15,7 +15,7 @@ import {
 import type { BookId, NormalizedQuiz, TaskCategory } from '../types';
 import { PAST_PAPERS } from '../data/pastPapers';
 import { LATEST_JFT_QUESTIONS } from '../data/latestJftQuestions';
-import { UMI_CONV_EXPR, UMI_LISTENING, UMI_QUESTION_COUNT, UMI_READING, UMI_SCRIPT_VOCAB, UMI_TITLE } from '../data/umiPaper';
+import { UMI_CONV_EXPR, UMI_LISTENING, UMI_QUESTION_COUNT, UMI_READING, UMI_SCRIPT_VOCAB } from '../data/umiPaper';
 import { KANJI_PAPER_MOCK } from '../data/kanjiPaper';
 import { formatDuration } from '../utils/format';
 import { AudioPlayerWidget } from './AudioPlayerWidget';
@@ -440,16 +440,16 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
       { def: OFFICIAL_SECTIONS[3], items: UMI_READING },
     ];
     const umiPaper: BuiltExamPaper = {
-      id: 'paper_umi',
-      number: 0,
-      title_en: UMI_TITLE,
-      title_jp: 'UMI セット',
-      badge: '📌 UMI SET · PAPER UPDATE',
+      id: 'paper_17',
+      number: 17,
+      title_en: 'Paper 17',
+      title_jp: 'もぎしけん 17',
+      badge: 'CBT PAPER 17',
       questionCount: umiSections.reduce((sum, sec) => sum + sec.items.length, 0),
       totalMinutes: umiSections.reduce((sum, sec) => sum + sec.def.minutes, 0),
       sections: umiSections,
     };
-    return [umiPaper, ...buildBalancedMockPapers(quizzes)];
+    return [...buildBalancedMockPapers(quizzes), umiPaper];
   }, [quizzes]);
   const [rangeFilter, setRangeFilter] = useState<'all' | '1_8' | '9_16'>('all');
   const [phase, setPhase] = useState<ExamPhase>('setup');
@@ -457,8 +457,8 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
   const [activePaper, setActivePaper] = useState<BuiltExamPaper>(() => papers[0]);
 
   const visiblePapers = useMemo(() => {
-    if (rangeFilter === '1_8') return papers.slice(1, 9);
-    if (rangeFilter === '9_16') return papers.slice(9, 17);
+    if (rangeFilter === '1_8') return papers.slice(0, 8);
+    if (rangeFilter === '9_16') return papers.slice(8, 17);
     return papers;
   }, [papers, rangeFilter]);
 
@@ -615,7 +615,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
               [
                 { id: 'all', label: `All (${papers.length})` },
                 { id: '1_8', label: 'Paper 01–08' },
-                { id: '9_16', label: 'Paper 09–16' },
+                { id: '9_16', label: 'Paper 09–17' },
               ] as const
             ).map((g) => (
               <button
@@ -633,12 +633,12 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
           </div>
         </div>
 
-        {/* Paper 01 – Paper 16 List */}
+        {/* Paper list (count names only) */}
         <div className="grid grid-cols-1 gap-3">
           {visiblePapers.map((paper) => (
             <div
               key={paper.id}
-              className={`rounded-2xl border p-4 transition hover:border-emerald-400 ${paper.id === 'paper_umi' ? 'border-amber-400 bg-amber-50/70' : 'border-slate-200 bg-white'}`}
+              className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-emerald-400"
             >
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="font-bold uppercase tracking-wide text-emerald-700">
@@ -795,7 +795,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
               onClick={() => setPhase('setup')}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
             >
-              All Papers (01–16)
+              All Papers
             </button>
           </div>
         </div>

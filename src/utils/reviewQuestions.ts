@@ -132,7 +132,7 @@ function kanjiPaperQuestion(id: string): ReviewQuestion | null {
   const options = q.options.map((o) => o.text);
   return {
     id,
-    kindLabel: '📌 Kanji Paper',
+    kindLabel: 'කන්ජි සටහන්',
     prompt: q.sentence.replace(/[【】]/g, ''),
     promptSub: q.si,
     options: shuffleArray(options),

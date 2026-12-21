@@ -16,7 +16,7 @@ import { getKanjiBreakdown } from '../data/kanjiMnemonics';
 import { KanjiStrokePad } from './KanjiStrokePad';
 import { KanjiPaperQuiz } from './KanjiPaperQuiz';
 import { UmiNotesCard } from './UmiNotesCard';
-import { KANJI_PAPER_NOTES, KANJI_PAPER_TITLE_SI } from '../data/kanjiPaper';
+import { KANJI_PAPER_NOTES } from '../data/kanjiPaper';
 import { KanjiMnemonicVisual } from './KanjiMnemonicVisual';
 import { speakJapanese } from '../utils/speech';
 import { findMatchedImageForKanji, getAuditedImageUrl } from '../data/imageCatalog';
@@ -107,8 +107,6 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
       <KanjiPaperQuiz onAnswer={onAnswer} />
 
       <UmiNotesCard
-        title="📌 Paper Notes — Kanji Update"
-        subtitle={KANJI_PAPER_TITLE_SI}
         sessionLabel="කන්ජි වචන"
         notes={KANJI_PAPER_NOTES}
       />
@@ -417,11 +415,12 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
       {/* KANJI DETAIL MODAL WITH STROKE ORDER, PRACTICE PAD & SINHALA BREAKDOWN */}
       {detailKanji && detailBreakdown && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/70 p-3 touch-pan-y sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/70 p-3 touch-pan-y select-none [-webkit-touch-callout:none] sm:items-center sm:p-4"
           onClick={(e) => { if (e.target === e.currentTarget) setDetailKanji(null); }}
+          onDoubleClick={(e) => e.preventDefault()}
         >
           <div
-            className="my-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
+            className="relative z-10 my-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl touch-manipulation sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">

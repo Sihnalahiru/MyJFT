@@ -11,8 +11,8 @@ export interface UmiNote {
   si: string;
 }
 
-export const UMI_TITLE = 'UMI Set — Paper Update (Dec–Jan)';
-export const UMI_TITLE_SI = 'UMI කට්ටලය · JFT දෙසැම්බර්–ජනවාරි';
+export const UMI_TITLE = 'Paper 17';
+export const UMI_TITLE_SI = 'අධ්‍යයන සටහන්';
 
 export const UMI_VOCAB: UmiNote[] = [
   { jp: '海（うみ）', romaji: 'Umi', si: 'සාගරය / මුහුද' },
@@ -79,7 +79,7 @@ function build(prefix: string, cat: TaskCategory, title: string, rows: Raw[]): N
   return rows.map(([jp, si, options, correct, expl, audio], i) => ({
     quiz_id: `umi_${prefix}_${String(i + 1).padStart(2, '0')}`,
     book_id: 'elem1',
-    book_label: 'UMI Set — Paper Update',
+    book_label: 'Paper 17',
     lesson: 1,
     can_do_id: `umi_${prefix}`,
     can_do_title_sinhala: title,

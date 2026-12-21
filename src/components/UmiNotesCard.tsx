@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, Volume2 } from 'lucide-react';
 import type { UmiNote } from '../data/umiPaper';
-import { UMI_TITLE_SI } from '../data/umiPaper';
 import { speakJapanese } from '../utils/speech';
 
 interface UmiNotesCardProps {
@@ -12,12 +11,12 @@ interface UmiNotesCardProps {
   subtitle?: string;
 }
 
-/** Collapsible 📌 Paper Notes — UMI Set panel for a relevant section. */
+/** Collapsible study-notes panel for a relevant section. */
 export const UmiNotesCard: React.FC<UmiNotesCardProps> = ({
   sessionLabel,
   notes,
   defaultOpen = false,
-  title = '📌 Paper Notes — UMI Set',
+  title = '📚 Study Notes · අධ්‍යයන සටහන්',
   subtitle,
 }) => {
   const [open, setOpen] = useState(defaultOpen);
@@ -34,7 +33,7 @@ export const UmiNotesCard: React.FC<UmiNotesCardProps> = ({
             {title}
           </span>
           <span className="font-si block text-[11px] font-medium text-amber-800">
-            {subtitle ?? UMI_TITLE_SI} · {sessionLabel} · සටහන් {notes.length}ක්
+            {subtitle ? `${subtitle} · ` : ''}{sessionLabel} · සටහන් {notes.length}ක්
           </span>
         </span>
         <ChevronDown

@@ -86,6 +86,11 @@ body {
   overscroll-behavior-y: contain;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 html,
 body {
   touch-action: manipulation;
