@@ -79,36 +79,42 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+
+    async function fetchJsonWithFallback<T>(apiUrl: string, staticUrl: string): Promise<T> {
+      const tryFetch = async (url: string): Promise<T | null> => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          const ct = res.headers.get('content-type') || '';
+          if (!ct.includes('application/json')) return null;
+          return (await res.json()) as T;
+        } catch {
+          return null;
+        }
+      };
+
+      const fromApi = await tryFetch(apiUrl);
+      if (fromApi !== null) return fromApi;
+
+      const fromStatic = await tryFetch(staticUrl);
+      if (fromStatic !== null) return fromStatic;
+
+      throw new Error(`Failed to load ${apiUrl} (and static fallback ${staticUrl}).`);
+    }
+
     async function fetchAll() {
       try {
-        const [sumRes, qRes, kRes, aRes, audRes, imgRes, vocRes] = await Promise.all([
-          fetch('/api/summary'),
-          fetch('/api/quizzes'),
-          fetch('/api/kanji'),
-          fetch('/api/alphabet'),
-          fetch('/api/audio'),
-          fetch('/api/grammar-images'),
-          fetch('/api/vocabulary'),
-        ]);
-        if (
-          !sumRes.ok ||
-          !qRes.ok ||
-          !kRes.ok ||
-          !aRes.ok ||
-          !audRes.ok ||
-          !imgRes.ok ||
-          !vocRes.ok
-        ) {
-          throw new Error('Failed to load MyJFT curriculum data from server.');
-        }
         const [sumData, qData, kData, aData, audData, imgData, vocData] = await Promise.all([
-          sumRes.json(),
-          qRes.json(),
-          kRes.json(),
-          aRes.json(),
-          audRes.json(),
-          imgRes.json(),
-          vocRes.json(),
+          fetchJsonWithFallback<CurriculumSummary>('/api/summary', './data/summary.json'),
+          fetchJsonWithFallback<NormalizedQuiz[]>('/api/quizzes', './data/quizzes.json'),
+          fetchJsonWithFallback<KanjiEntry[]>('/api/kanji', './data/kanji.json'),
+          fetchJsonWithFallback<KanaEntry[]>('/api/alphabet', './data/alphabet.json'),
+          fetchJsonWithFallback<AudioTrack[]>('/api/audio', './data/audio.json'),
+          fetchJsonWithFallback<GrammarImage[]>(
+            '/api/grammar-images',
+            './data/grammar-images.json',
+          ),
+          fetchJsonWithFallback<VocabRecord[]>('/api/vocabulary', './data/vocabulary.json'),
         ]);
         if (!active) return;
         setSummary(sumData);

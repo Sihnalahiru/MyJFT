@@ -35,6 +35,12 @@ export const AISenseiPopup: React.FC<AISenseiPopupProps> = ({ open, context, onC
           userQuestion: customQ || '',
         }),
       });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        throw new Error(
+          'AI Sensei server route is not available on static GitHub Pages. Open the live AI Studio app to use live AI Sensei reviews.',
+        );
+      }
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'AI Sensei could not respond.');
