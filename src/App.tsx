@@ -648,6 +648,12 @@ export default function App() {
           );
         }
       }
+    } else if (quizId.startsWith('essential-quiz-')) {
+      // Essential Vocabulary quiz: correct answers count toward the daily
+      // vocabulary target (once per question per day).
+      if (correct) {
+        updateDaily((prev) => incrementDailyOnce(prev, 'vocab', `essential-quiz:${quizId}`));
+      }
     } else if (!alreadyAnswered) {
       updateDaily((prev) => incrementDailyOnce(prev, 'quiz', `quiz:${quizId}`));
     }
@@ -1006,6 +1012,7 @@ export default function App() {
             <EssentialVocabView
               mastered={progress.vocabMastered || []}
               onToggleMastered={handleToggleMasteredVocab}
+              onAnswer={handleAnswer}
             />
           )}
           {tab === 'reading' && <ReadingView progress={progress} onAnswer={handleAnswer} />}
