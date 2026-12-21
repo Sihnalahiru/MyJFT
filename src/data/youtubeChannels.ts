@@ -85,11 +85,9 @@ export const YOUTUBE_CHANNELS: YoutubeChannel[] = [
       { videoId: 'GQm818dkeIk', title: '60 Minutes of Easy Japanese Conversations (N5-N4)' },
       { videoId: '_iLgwMDcQIs', title: 'Learn Japanese in Your Sleep: Countryside Trip (N5-N4)' },
       { videoId: '3wmCYdLaqyo', title: 'Learn Real Japanese Conversation While You Sleep (N4–N3)' },
-      { videoId: '6zACZPS0ZKs', title: 'Can You Understand Real Japanese? A Day Out in Tokyo (N5-N4)' },
-      { videoId: 'tCsYiUNq2Qk', title: 'Learn Japanese in Your Sleep: 500 Daily Phrases (N5–N4)' },
-      { videoId: 'eyP0gd5xWgQ', title: 'Learn Japanese While You Sleep: My Daily Routine (N5~N4)' },
+      { videoId: 'ftEiMb-y6Ak', title: 'Can You Understand Real Japanese? Shopping Dialogue (N4-N3)' },
+      { videoId: 'IUO5kT824So', title: 'Can You Understand Real Japanese? Train & Taxi Dialogue (N4-N3)' },
       { videoId: '_7--we5nmYg', title: 'Learn Japanese in Your Sleep: First Month in Tokyo (N4–N3)' },
-      { videoId: 'lNtNnpifaHA', title: 'Learn 500 Japanese Phrases While You Sleep: High School Memories (N5–N4)' },
     ],
   },
   {
