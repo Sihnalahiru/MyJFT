@@ -17,6 +17,8 @@ import { formatDuration } from '../utils/format';
 import { AudioPlayerWidget } from './AudioPlayerWidget';
 import { ReadingDocumentCard } from './ReadingDocumentCard';
 import { stopSpeaking } from '../utils/speech';
+import { findMatchedImage, getAuditedImageUrl } from '../data/imageCatalog';
+import mockExamBanner from '../assets/images/mock_exam_banner_1797848212678.jpg';
 import {
   getEnglishQuestionHint,
   renderJapaneseWithFurigana,
@@ -466,14 +468,25 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
   if (phase === 'setup') {
     return (
       <div className="space-y-5">
-        <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-            Official JFT-Basic CBT Blueprint · 50Q · 60 min
+        <div className="overflow-hidden rounded-3xl border border-emerald-200 bg-white">
+          <div className="relative h-32 w-full overflow-hidden">
+            <img
+              src={mockExamBanner}
+              alt="Calm computer-based test study station illustration"
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-900/45 to-transparent" />
+            <div className="absolute inset-0 flex flex-col justify-center px-4 text-white">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+                Official JFT-Basic CBT Blueprint · 50Q · 60 min
+              </div>
+              <h1 className="mt-0.5 text-xl font-bold tracking-tight drop-shadow-xs">
+                Mock Exams <span className="font-jp font-semibold text-emerald-100">もぎしけん</span>
+              </h1>
+            </div>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-            Mock Exams <span className="font-jp font-semibold text-slate-600">もぎしけん</span>
-          </h1>
-          <p className="font-si mt-1 text-xs leading-relaxed text-slate-500">
+          <p className="font-si px-4 py-3 text-xs leading-relaxed text-slate-600">
             සෑම ප්‍රශ්න පත්‍රයක්ම සැබෑ JFT-Basic CBT විභාගයේ ආකෘතියටම ප්‍රශ්න 50ක් සහ විනාඩි 60ක් ඇතුළත් සම්පූර්ණ විභාග වේ (Listening, Reading, Vocabulary, Conversation).
           </p>
         </div>
@@ -655,7 +668,22 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
             return (
               <div key={q.quiz_id} className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
                 <div className="flex items-start justify-between gap-2.5">
-                  <div className="space-y-1">
+                  {(() => {
+                    const matched = findMatchedImage(q.question_japanese, '', q.question_sinhala);
+                    if (!matched) return null;
+                    return (
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-0.5">
+                        <img
+                          src={getAuditedImageUrl(matched)}
+                          alt={matched.label_en}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                    );
+                  })()}
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="font-jp text-sm font-semibold leading-loose text-slate-900">
                       <span className="font-mono-num mr-1.5 text-slate-400">#{idx + 1}</span>
                       {renderJapaneseWithFurigana(q.question_japanese, true, q.question_furigana)}
@@ -837,6 +865,26 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
         {(isReadingSec || q.has_image) && !q.quiz_id.startsWith('jft_latest_rd_') && (
           <ReadingDocumentCard quiz={q} japaneseOnly />
         )}
+
+        {/* Wordless contextual scene illustration during active CBT exam (no spoiler caption) */}
+        {!isReadingSec && (() => {
+          const matchedScene = findMatchedImage(
+            `${q.question_japanese} ${isListeningSec ? q.audio_script_japanese || '' : ''}`,
+            '',
+            '',
+          );
+          if (!matchedScene) return null;
+          return (
+            <div className="mt-3 flex justify-center rounded-2xl border border-slate-200 bg-slate-50 p-3">
+              <img
+                src={getAuditedImageUrl(matchedScene)}
+                alt="Question context illustration"
+                referrerPolicy="no-referrer"
+                className="max-h-36 w-auto rounded-lg object-contain"
+              />
+            </div>
+          );
+        })()}
 
         {/* Question Prompt: Japanese ONLY with Furigana */}
         <div className="font-jp mt-4 whitespace-pre-line text-base font-bold leading-loose text-slate-900">

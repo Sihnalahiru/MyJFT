@@ -13,6 +13,8 @@ import { BOOK_META, CATEGORY_LABELS, shuffleArray } from '../utils/format';
 import { speakJapanese, stopSpeaking } from '../utils/speech';
 import { ReadingDocumentCard } from './ReadingDocumentCard';
 import { AudioPlayerWidget } from './AudioPlayerWidget';
+import { findMatchedImage, getAuditedImageUrl } from '../data/imageCatalog';
+import practiceBanner from '../assets/images/practice_quiz_banner_1797848213895.jpg';
 import {
   getEnglishOptionHint,
   getEnglishQuestionHint,
@@ -104,13 +106,24 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-          Irodori · Complete Question Bank
+      <div className="overflow-hidden rounded-3xl border border-emerald-200 bg-white">
+        <div className="relative h-28 w-full overflow-hidden">
+          <img
+            src={practiceBanner}
+            alt="Japanese study session desk with headphones and flashcards"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-900/40 to-transparent" />
+          <div className="absolute inset-0 flex flex-col justify-center px-4 text-white">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+              Irodori · Complete Question Bank
+            </div>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight drop-shadow-xs">
+              Practice Quizzes <span className="font-jp font-semibold text-emerald-100">れんしゅう</span>
+            </h1>
+          </div>
         </div>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Practice Quizzes <span className="font-jp font-semibold text-slate-700">れんしゅう</span>
-        </h1>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -256,6 +269,45 @@ export const QuizView: React.FC<QuizViewProps> = ({
           {(current.has_image || current.task_category === 'reading') && (
             <ReadingDocumentCard quiz={current} />
           )}
+
+          {/* Visually Audited Scene Visual matching question context */}
+          {(() => {
+            const matchedScene = findMatchedImage(
+              `${current.question_japanese} ${current.audio_script_japanese || ''}`,
+              '',
+              current.question_sinhala,
+            );
+            if (!matchedScene) return null;
+            return (
+              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-2.5">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white bg-white p-1 shadow-xs">
+                  <img
+                    src={getAuditedImageUrl(matchedScene)}
+                    alt={matchedScene.label_en}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                    Scene Visual
+                  </div>
+                  <div className="font-jp truncate text-xs font-bold text-slate-900">
+                    {matchedScene.label_jp}
+                  </div>
+                  {showEnglish && (
+                    <div className="truncate text-[11px] text-slate-600">{matchedScene.label_en}</div>
+                  )}
+                  {showSinhala && (
+                    <div className="font-si truncate text-[11px] text-emerald-800">
+                      {matchedScene.label_si}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Question Prompt */}
           <div className="mt-5 flex items-start justify-between gap-4">

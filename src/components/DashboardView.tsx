@@ -19,6 +19,8 @@ import { formatDuration } from '../utils/format';
 import { VOCABULARY_LIST } from '../data/vocabulary';
 import { GRAMMAR_NOTES } from '../data/grammarNotes';
 import { JAPANESE_PARTICLES } from '../data/particlesAndPhrases';
+import { AUDITED_IMAGES, getAuditedImageUrl } from '../data/imageCatalog';
+import homeHeroBanner from '../assets/images/home_hero_japan_1797848211591.jpg';
 
 export type NavTab =
   | 'home'
@@ -209,27 +211,44 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     },
   ];
 
-  // Sample real textbook preview images for visual energy
-  const previewImgs = images.slice(0, 4);
+  // Curated visually audited real Irodori illustrations for Home showcase
+  const showcaseIds = ['b1_9', 'b1_100', 'b1_66', 'b2_50', 'b1_147', 'b3_75'];
+  const showcaseItems = showcaseIds
+    .map((id) => AUDITED_IMAGES.find((e) => e.id === id))
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   return (
     <div className="space-y-5">
-      {/* Pro Mobile Hero Progress Banner */}
-      <section className="rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-600 p-5 text-white shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
-              JFT-Basic · Irodori Roadmap
+      {/* Pro Mobile Hero Progress Banner with Nano Banana Japan Illustration */}
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-600 text-white shadow-sm">
+        <div className="relative h-32 w-full overflow-hidden">
+          <img
+            src={homeHeroBanner}
+            alt="Tokyo street and Mt. Fuji study journey illustration"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover object-right"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/80 via-emerald-900/45 to-transparent" />
+          <div className="absolute inset-0 flex items-center justify-between gap-3 px-5">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
+                JFT-Basic · Irodori Roadmap
+              </div>
+              <h1 className="mt-0.5 text-xl font-bold tracking-tight drop-shadow-xs">
+                Your Learning Path
+              </h1>
+              <div className="font-si mt-0.5 text-[11px] text-emerald-50/90">
+                ජපන් භාෂාව පියවරෙන් පියවර
+              </div>
             </div>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">
-              Your Learning Path
-            </h1>
-          </div>
-          <div className="flex items-center gap-1.5 rounded-2xl bg-white/15 px-3 py-1.5 backdrop-blur">
-            <Flame className="h-4 w-4 text-amber-300" />
-            <span className="font-mono-num text-sm font-bold">{overallPct}%</span>
+            <div className="flex items-center gap-1.5 rounded-2xl bg-emerald-950/55 px-3 py-1.5 backdrop-blur-xs">
+              <Flame className="h-4 w-4 text-amber-300" />
+              <span className="font-mono-num text-sm font-bold">{overallPct}%</span>
+            </div>
           </div>
         </div>
+
+        <div className="p-5 pt-3.5">
 
         {/* Compact Progress Bar */}
         <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-white/20">
@@ -266,6 +285,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <ClipboardCheck className="h-4 w-4" />
           Start Real 60-Min JFT-Basic Mock
         </button>
+        </div>
       </section>
 
       {/* Duolingo-Style Winding Learning Roadmap */}
@@ -331,13 +351,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Real In-App Media Strip */}
-      {previewImgs.length > 0 && (
+      {/* Visually Audited Real In-App Media Strip */}
+      {(showcaseItems.length > 0 || images.length > 0) && (
         <section className="rounded-3xl border border-slate-200 bg-white p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900">
-              Official Media Inside App
-            </h2>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Audited Irodori Visuals Inside App
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                {AUDITED_IMAGES.length} matched illustrations · {summary.total_grammar_audio + summary.total_vocab_audio} MP3s
+              </p>
+            </div>
             <button
               onClick={() => onNavigate('grammar')}
               className="text-xs font-semibold text-emerald-700"
@@ -345,20 +370,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               View all {summary.total_grammar_images}
             </button>
           </div>
-          <div className="grid grid-cols-4 gap-2">
-            {previewImgs.map((img) => (
+          <div className="grid grid-cols-3 gap-2">
+            {showcaseItems.map((item) => (
               <button
-                key={`${img.book_id}_${img.filename}`}
-                onClick={() => onNavigate('grammar')}
-                className="aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-1"
+                key={item.id}
+                onClick={() => onNavigate('vocabulary')}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition hover:border-emerald-400"
               >
-                <img
-                  src={img.url}
-                  alt={img.filename}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-contain"
-                />
+                <div className="aspect-square bg-white p-1.5">
+                  <img
+                    src={getAuditedImageUrl(item)}
+                    alt={item.label_en}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="border-t border-slate-100 px-2 py-1 text-center">
+                  <div className="font-jp truncate text-[10px] font-bold text-slate-800">
+                    {item.label_jp}
+                  </div>
+                  <div className="truncate text-[9px] text-slate-500">{item.label_en}</div>
+                </div>
               </button>
             ))}
           </div>

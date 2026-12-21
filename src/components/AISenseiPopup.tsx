@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Send, Sparkles, Volume2, X } from 'lucide-react';
 import { speakJapanese } from '../utils/speech';
+import { buildLocalSenseiReview } from '../utils/localSensei';
 
 export interface SenseiContext {
   section: string;
@@ -21,6 +22,8 @@ export const AISenseiPopup: React.FC<AISenseiPopupProps> = ({ open, context, onC
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<Array<{ q: string; a: string }>>([]);
 
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
+
   const fetchReview = async (customQ?: string) => {
     setLoading(true);
     setError(null);
@@ -36,22 +39,33 @@ export const AISenseiPopup: React.FC<AISenseiPopupProps> = ({ open, context, onC
         }),
       });
       const ct = res.headers.get('content-type') || '';
-      if (!ct.includes('application/json')) {
-        throw new Error(
-          'AI Sensei server route is not available on static GitHub Pages. Open the live AI Studio app to use live AI Sensei reviews.',
-        );
+      if (!res.ok || !ct.includes('application/json')) {
+        throw new Error('offline_fallback');
       }
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'AI Sensei could not respond.');
+      if (!data?.review) {
+        throw new Error('offline_fallback');
       }
+      setIsOfflineMode(false);
       if (customQ) {
         setHistory((prev) => [...prev, { q: customQ, a: data.review }]);
       } else {
         setReview(data.review);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach AI Sensei.');
+    } catch {
+      // Seamlessly serve instant built-in Sinhala/JP/EN Sensei study review (zero red error on GitHub Pages)
+      setIsOfflineMode(true);
+      const localText = buildLocalSenseiReview({
+        section: context.section,
+        topic: context.topic || '',
+        studiedText: context.studiedText || '',
+        userQuestion: customQ || '',
+      });
+      if (customQ) {
+        setHistory((prev) => [...prev, { q: customQ, a: localText }]);
+      } else {
+        setReview(localText);
+      }
     } finally {
       setLoading(false);
     }
@@ -138,7 +152,8 @@ export const AISenseiPopup: React.FC<AISenseiPopupProps> = ({ open, context, onC
             <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-3.5">
               <div className="mb-2 flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
-                  <Sparkles className="h-3.5 w-3.5" /> Sensei Summary &amp; Mini Quiz
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {isOfflineMode ? 'Sensei Quick Study Guide' : 'Sensei Summary & Mini Quiz'}
                 </span>
                 <button
                   onClick={() => speakJapanese(review.replace(/[^\u3040-\u30ff\u4e00-\u9fafー。、？]/g, ' ').slice(0, 120), 0.9)}

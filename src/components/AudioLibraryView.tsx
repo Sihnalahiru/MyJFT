@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Headphones, Pause, Play, Repeat, SkipBack, SkipForward } from 'lucide-react';
 import type { AudioTrack, BookId } from '../types';
 import { BOOK_META } from '../utils/format';
+import { resolveMediaUrl } from '../data/imageCatalog';
 
 interface AudioLibraryViewProps {
   tracks: AudioTrack[];
@@ -215,7 +216,7 @@ export const AudioLibraryView: React.FC<AudioLibraryViewProps> = ({ tracks }) =>
 
         <audio
           ref={audioRef}
-          src={activeTrack?.url}
+          src={activeTrack ? resolveMediaUrl(activeTrack.url) : undefined}
           loop={repeat}
           controls
           onPlay={() => setIsPlaying(true)}

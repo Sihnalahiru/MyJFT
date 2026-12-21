@@ -278,23 +278,13 @@ function loadPdfs(): GrammarPdf[] {
   return pdfs;
 }
 
-function pickBookImage(imagesByBook: Record<BookId, GrammarImage[]>, bookId: BookId, lesson: number, offset: number): string | null {
-  const list = imagesByBook[bookId];
-  if (!list || list.length === 0) return null;
-  const clampedLesson = Math.max(1, Math.min(18, lesson || 1));
-  const start = Math.floor(((clampedLesson - 1) / 18) * list.length);
-  const idx = (start + (offset % Math.max(1, Math.min(10, list.length)))) % list.length;
-  return list[idx]?.url || list[0].url;
-}
-
 function pickVocabAudio(vocabAudioByBook: Record<BookId, AudioTrack[]>, bookId: BookId, lesson: number): { url: string | null; label: string | null } {
   const list = vocabAudioByBook[bookId];
   if (!list || list.length === 0) return { url: null, label: null };
+  // Strict exact book + lesson match only (never silently map a wrong lesson's MP3)
   const exact = list.find((t) => t.lesson === lesson);
   if (exact) return { url: exact.url, label: exact.label };
-  // Fallback to closest lesson in same book (e.g. Z lesson 18 -> Z lesson 17)
-  const sorted = [...list].sort((a, b) => Math.abs(a.lesson - lesson) - Math.abs(b.lesson - lesson));
-  return { url: sorted[0].url, label: sorted[0].label };
+  return { url: null, label: null };
 }
 
 function kanjiGradeToBook(grade: string): BookId {
@@ -308,14 +298,7 @@ function loadVocabulary(
   quizzes: NormalizedQuiz[],
   kanji: KanjiEntry[],
   audioTracks: AudioTrack[],
-  images: GrammarImage[],
 ): VocabRecord[] {
-  const imagesByBook: Record<BookId, GrammarImage[]> = {
-    starter: images.filter((i) => i.book_id === 'starter').sort((a, b) => a.index - b.index),
-    elem1: images.filter((i) => i.book_id === 'elem1').sort((a, b) => a.index - b.index),
-    elem2: images.filter((i) => i.book_id === 'elem2').sort((a, b) => a.index - b.index),
-  };
-
   const vocabAudioByBook: Record<BookId, AudioTrack[]> = {
     starter: audioTracks.filter((a) => a.type === 'vocabulary' && a.book_id === 'starter'),
     elem1: audioTracks.filter((a) => a.type === 'vocabulary' && a.book_id === 'elem1'),
@@ -324,7 +307,6 @@ function loadVocabulary(
 
   const seen = new Set<string>();
   const records: VocabRecord[] = [];
-  let imgCounter = 0;
 
   // 1. Core curated Irodori words (with furigana, romaji, EN & SI)
   for (const w of VOCABULARY_LIST) {
@@ -343,7 +325,7 @@ function loadVocabulary(
       en: w.en,
       si: w.si,
       source: 'core',
-      image_url: pickBookImage(imagesByBook, w.book_id, w.lesson, imgCounter++),
+      image_url: null,
       audio_url: audio.url,
       audio_label: audio.label,
     });
@@ -370,7 +352,7 @@ function loadVocabulary(
       en: k.meanings.english,
       si: k.meanings.sinhala,
       source: 'kanji',
-      image_url: pickBookImage(imagesByBook, bookId, lesson, imgCounter++),
+      image_url: null,
       audio_url: audio.url,
       audio_label: audio.label,
     });
@@ -400,7 +382,7 @@ function loadVocabulary(
         en: q.task_category === 'listening' ? 'Listening Expression' : q.task_category === 'reading' ? 'Reading Expression' : 'Lesson Expression',
         si,
         source: 'quiz',
-        image_url: pickBookImage(imagesByBook, q.book_id, q.lesson, imgCounter++),
+        image_url: null,
         audio_url: audio.url,
         audio_label: audio.label,
       });
@@ -423,7 +405,7 @@ const ALPHABET = loadAlphabet();
 const AUDIO_TRACKS = loadAudioTracks();
 const GRAMMAR_IMAGES = loadGrammarImages();
 const PDFS = loadPdfs();
-const VOCABULARY = loadVocabulary(QUIZZES, KANJI, AUDIO_TRACKS, GRAMMAR_IMAGES);
+const VOCABULARY = loadVocabulary(QUIZZES, KANJI, AUDIO_TRACKS);
 
 const SUMMARY: CurriculumSummary = {
   total_quizzes: QUIZZES.length,

@@ -16,6 +16,15 @@ import { GRAMMAR_NOTES } from '../data/grammarNotes';
 import { JAPANESE_PARTICLES, OFFICIAL_IRODORI_RESOURCES } from '../data/particlesAndPhrases';
 import { BOOK_META, formatFileSize } from '../utils/format';
 import { speakJapanese } from '../utils/speech';
+import { getVisualBadge } from '../utils/visualBadge';
+import {
+  AUDITED_IMAGES,
+  findMatchedImage,
+  findMatchedImagesForTopic,
+  getAuditedImageUrl,
+  resolveMediaUrl,
+} from '../data/imageCatalog';
+import grammarBanner from '../assets/images/grammar_dialogue_banner_1797848213969.jpg';
 
 interface GrammarLibraryViewProps {
   images: GrammarImage[];
@@ -39,6 +48,7 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
   const [activePdf, setActivePdf] = useState<GrammarPdf | null>(null);
   const [activeAudioUrl, setActiveAudioUrl] = useState<string | null>(null);
   const [activeAudioLabel, setActiveAudioLabel] = useState('');
+  const [auditedPreview, setAuditedPreview] = useState<{ url: string; jp: string; en: string; si: string } | null>(null);
 
   const bookNotes = useMemo(
     () => GRAMMAR_NOTES.filter((n) => n.book_id === bookFilter),
@@ -55,81 +65,34 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
   const slice = filteredImages.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const lightboxImg = lightboxIdx !== null ? filteredImages[lightboxIdx] : null;
 
-  // Map sequential textbook illustrations from assets/Book_{1,2,3}_Grammar_images to each lesson
-  const getLessonImages = (bookId: BookId, lesson: number): Array<{ img: GrammarImage; globalIdx: number }> => {
-    const bookImgs = images
-      .filter((img) => img.book_id === bookId)
-      .sort((a, b) => a.index - b.index);
-    if (bookImgs.length === 0) return [];
-    const totalLessons = 18;
-    const perLesson = bookImgs.length / totalLessons;
-    const start = Math.min(bookImgs.length - 1, Math.max(0, Math.floor((lesson - 1) * perLesson)));
-    const end = Math.min(bookImgs.length, Math.max(start + 1, start + 5));
-    return bookImgs.slice(start, end).map((img, i) => ({ img, globalIdx: start + i }));
-  };
-
-  // Pick a context-accurate real textbook illustration for a specific conversation example sentence
-  const pickExampleImage = (
-    text: string,
-    defaultBook: BookId,
-    defaultLesson: number,
-    exIdx: number,
-  ): { img: GrammarImage; globalIdx: number } | null => {
-    const t = text.toLowerCase();
-    let book: BookId = defaultBook;
-    let lesson = defaultLesson;
-
-    if (t.includes('スリランカ') || t.includes('名前') || t.includes('学生') || t.includes('会社員') || t.includes('エンジニア')) {
-      book = 'starter'; lesson = 1;
-    } else if (t.includes('鍵') || t.includes('かばん') || t.includes('紙') || t.includes('本') || t.includes('傘')) {
-      book = 'starter'; lesson = 2;
-    } else if (t.includes('トイレ') || t.includes('エレベーター') || t.includes('受付') || t.includes('会議室') || t.includes('階')) {
-      book = 'starter'; lesson = 3;
-    } else if (t.includes('起き') || t.includes('寝') || t.includes('朝') || t.includes('洗濯') || t.includes('働')) {
-      book = 'starter'; lesson = 4;
-    } else if (t.includes('食べ') || t.includes('飲み') || t.includes('ラーメン') || t.includes('カレー') || t.includes('お茶') || t.includes('コーヒー') || t.includes('ケーキ')) {
-      book = 'starter'; lesson = 6;
-    } else if (t.includes('部屋') || t.includes('ベッド') || t.includes('机') || t.includes('公園') || t.includes('猫')) {
-      book = 'starter'; lesson = 7;
-    } else if (t.includes('町') || t.includes('京都') || t.includes('東京') || t.includes('便利') || t.includes('静か')) {
-      book = 'starter'; lesson = 8;
-    } else if (t.includes('円') || t.includes('いくら') || t.includes('レシート') || t.includes('買い') || t.includes('スーパー')) {
-      book = 'starter'; lesson = 11;
-    } else if (t.includes('天気') || t.includes('雨') || t.includes('寒い') || t.includes('暑') || t.includes('晴れ') || t.includes('台風')) {
-      book = 'starter'; lesson = 13;
-    } else if (t.includes('電車') || t.includes('バス') || t.includes('駅') || t.includes('車') || t.includes('運転') || t.includes('道')) {
-      book = 'elem1'; lesson = 3;
-    } else if (t.includes('薬') || t.includes('痛') || t.includes('熱') || t.includes('病院') || t.includes('健康') || t.includes('アレルギー')) {
-      book = 'elem1'; lesson = 5;
-    } else if (t.includes('映画') || t.includes('音楽') || t.includes('趣味') || t.includes('スポーツ') || t.includes('サッカー')) {
-      book = 'elem1'; lesson = 1;
-    } else if (t.includes('地震') || t.includes('場合') || t.includes('中止')) {
-      book = 'elem2'; lesson = 4;
-    } else if (t.includes('プレゼント') || t.includes('誕生日') || t.includes('お土産') || t.includes('もら')) {
-      book = 'elem2'; lesson = 13;
-    }
-
-    const bookImgs = images
-      .filter((img) => img.book_id === book)
-      .sort((a, b) => a.index - b.index);
-    if (bookImgs.length === 0) return null;
-    const base = Math.floor(((Math.max(1, Math.min(18, lesson)) - 1) / 18) * bookImgs.length);
-    const globalIdx = (base + exIdx) % bookImgs.length;
-    return { img: bookImgs[globalIdx], globalIdx };
-  };
+  const bookPhotoCount = useMemo(
+    () => images.filter((img) => img.book_id === bookFilter).length,
+    [images, bookFilter],
+  );
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-          Irodori · Structured Grammar Notes &amp; Media
+      <div className="overflow-hidden rounded-3xl border border-emerald-200 bg-white">
+        <div className="relative h-28 w-full overflow-hidden">
+          <img
+            src={grammarBanner}
+            alt="Friends practicing Japanese conversation at a cafe"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-900/40 to-transparent" />
+          <div className="absolute inset-0 flex flex-col justify-center px-4 text-white">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+              Irodori · Structured Grammar &amp; Conversations
+            </div>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight drop-shadow-xs">
+              Grammar <span className="font-jp font-semibold text-emerald-100">文法</span>
+            </h1>
+            <p className="mt-0.5 text-[11px] text-emerald-50/90">
+              {GRAMMAR_NOTES.length} patterns · {JAPANESE_PARTICLES.length} particles · {AUDITED_IMAGES.length} audited visuals
+            </p>
+          </div>
         </div>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Grammar <span className="font-jp font-semibold text-slate-700">文法</span>
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {GRAMMAR_NOTES.length} pattern notes in Sinhala &amp; Japanese · {images.length} visual cards · {pdfs.length} worksheet PDFs
-        </p>
       </div>
 
       {/* Mode Switcher — horizontal mobile scrollable */}
@@ -222,7 +185,7 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
               <X className="h-4 w-4" />
             </button>
           </div>
-          <audio src={activeAudioUrl} controls autoPlay className="mt-2 w-full" />
+          <audio src={resolveMediaUrl(activeAudioUrl)} controls autoPlay className="mt-2 w-full" />
         </div>
       )}
 
@@ -230,10 +193,21 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
       {subTab === 'notes' && (
         <div className="space-y-4">
           {bookNotes.map((note) => {
+            // Strict exact lesson match (append "_" so L1 never matches L10–L18)
             const matchedAudio = note.audio_prefix
-              ? audioTracks.filter((t) => t.filename.startsWith(note.audio_prefix!))
+              ? audioTracks.filter((t) =>
+                  t.filename.toLowerCase().startsWith(`${note.audio_prefix!.toLowerCase()}_`),
+                )
               : [];
-            const matchedImages = getLessonImages(note.book_id, note.lesson);
+            const noteVisuals = findMatchedImagesForTopic(
+              [
+                note.pattern,
+                note.title_en,
+                note.title_si,
+                ...note.examples.map((e) => `${e.jp} ${e.si}`),
+              ],
+              3,
+            );
             return (
               <article
                 key={note.id}
@@ -298,29 +272,47 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                     Conversation Examples ({note.examples.length})
                   </div>
                   {note.examples.map((ex, idx) => {
-                    const exImg = pickExampleImage(ex.jp, note.book_id, note.lesson, idx);
+                    const matchedEx = findMatchedImage(ex.jp, '', ex.si);
+                    const badge = getVisualBadge(ex.jp, '', ex.si);
                     return (
                       <div
                         key={idx}
                         className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5"
                       >
-                        {exImg && (
+                        {matchedEx ? (
                           <button
-                            onClick={() => {
-                              setBookFilter(exImg.img.book_id);
-                              setLightboxIdx(exImg.globalIdx);
-                            }}
-                            className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5"
-                            title="Tap to enlarge illustration"
+                            type="button"
+                            onClick={() =>
+                              setAuditedPreview({
+                                url: getAuditedImageUrl(matchedEx),
+                                jp: matchedEx.label_jp,
+                                en: matchedEx.label_en,
+                                si: matchedEx.label_si,
+                              })
+                            }
+                            className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-0.5 transition hover:border-emerald-500"
+                            title={matchedEx.label_en}
                           >
                             <img
-                              src={exImg.img.url}
-                              alt={`Example ${idx + 1} illustration`}
+                              src={getAuditedImageUrl(matchedEx)}
+                              alt={matchedEx.label_en}
                               loading="lazy"
                               referrerPolicy="no-referrer"
                               className="h-full w-full object-contain"
                             />
                           </button>
+                        ) : (
+                          <div
+                            className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border text-center ${badge.bgClass} ${badge.borderClass}`}
+                            title={badge.label}
+                          >
+                            <span className="font-jp text-lg leading-none">{badge.symbol}</span>
+                            <span
+                              className={`mt-0.5 max-w-full truncate px-0.5 text-[7px] font-bold uppercase tracking-tight ${badge.textClass}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </div>
                         )}
                         <div className="min-w-0 flex-1">
                           <div className="font-jp text-xs font-bold leading-snug text-slate-900">
@@ -343,33 +335,55 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                   })}
                 </div>
 
-                {/* Mapped Textbook Grammar Photos */}
-                {matchedImages.length > 0 && (
+                {/* Visually Audited Scene Illustrations Matching This Lesson */}
+                {noteVisuals.length > 0 && (
                   <div className="mt-4 border-t border-slate-100 pt-3">
-                    <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                      <ImageIcon className="h-3.5 w-3.5" /> Lesson Illustrations ({matchedImages.length} photos)
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                      {matchedImages.map(({ img, globalIdx }) => (
+                    <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        <ImageIcon className="h-3.5 w-3.5 text-emerald-600" />
+                        Matched Lesson Visuals ({noteVisuals.length})
+                      </span>
+                      {bookPhotoCount > 0 && (
                         <button
-                          key={`${img.book_id}_${img.filename}`}
                           onClick={() => {
-                            setBookFilter(img.book_id);
-                            setLightboxIdx(globalIdx);
+                            setBookFilter(note.book_id);
+                            setPage(0);
+                            setLightboxIdx(null);
+                            setSubTab('visuals');
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
-                          className="group overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-emerald-400"
+                          className="text-[11px] font-semibold text-emerald-700"
                         >
-                          <div className="aspect-[4/3] overflow-hidden bg-slate-50 p-1">
+                          All {bookPhotoCount} cards
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {noteVisuals.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() =>
+                            setAuditedPreview({
+                              url: getAuditedImageUrl(v),
+                              jp: v.label_jp,
+                              en: v.label_en,
+                              si: v.label_si,
+                            })
+                          }
+                          className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition hover:border-emerald-400"
+                        >
+                          <div className="aspect-square bg-white p-1">
                             <img
-                              src={img.url}
-                              alt={`${BOOK_META[note.book_id].short} L${note.lesson} illustration ${img.filename}`}
+                              src={getAuditedImageUrl(v)}
+                              alt={v.label_en}
                               loading="lazy"
                               referrerPolicy="no-referrer"
-                              className="h-full w-full object-contain transition group-hover:scale-105"
+                              className="h-full w-full object-contain"
                             />
                           </div>
-                          <div className="border-t border-slate-100 py-1 text-center font-mono-num text-[10px] font-medium text-slate-400">
-                            Card #{img.filename.replace(/\.[^.]+$/, '')}
+                          <div className="truncate border-t border-slate-100 px-1.5 py-1 text-center font-jp text-[9px] font-semibold text-slate-700">
+                            {v.label_jp}
                           </div>
                         </button>
                       ))}
@@ -378,11 +392,11 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                 )}
 
                 {/* Linked official MP3 tracks */}
-                {matchedAudio.length > 0 && (
-                  <div className="mt-4 border-t border-slate-100 pt-3">
-                    <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                      <Headphones className="h-3.5 w-3.5" /> Official Grammar Audio (MP3)
-                    </div>
+                <div className="mt-4 border-t border-slate-100 pt-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                    <Headphones className="h-3.5 w-3.5" /> Official Grammar Audio (MP3)
+                  </div>
+                  {matchedAudio.length > 0 ? (
                     <div className="flex flex-wrap gap-2">
                       {matchedAudio.map((track) => (
                         <button
@@ -401,8 +415,12 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                         </button>
                       ))}
                     </div>
-                  </div>
-                )}
+                  ) : (
+                    <div className="text-[11px] text-slate-500">
+                      No separate MP3 file in repo for {BOOK_META[note.book_id].short} L{note.lesson} — use <strong>Speak</strong> on each example above for Japanese pronunciation.
+                    </div>
+                  )}
+                </div>
               </article>
             );
           })}
@@ -456,34 +474,47 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                   Conversation Examples ({p.examples.length})
                 </div>
                 {p.examples.map((ex, idx) => {
-                  const defaultBk: BookId = p.level.includes('Elementary 2')
-                    ? 'elem2'
-                    : p.level.includes('Elementary 1')
-                      ? 'elem1'
-                      : 'starter';
-                  const exImg = pickExampleImage(ex.jp, defaultBk, idx + 1, idx);
+                  const matchedEx = findMatchedImage(ex.jp, ex.en, ex.si);
+                  const badge = getVisualBadge(ex.jp, ex.en, ex.si);
                   return (
                     <div
                       key={idx}
                       className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50 p-2.5"
                     >
-                      {exImg && (
+                      {matchedEx ? (
                         <button
-                          onClick={() => {
-                            setBookFilter(exImg.img.book_id);
-                            setLightboxIdx(exImg.globalIdx);
-                          }}
-                          className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5"
-                          title="Tap to enlarge illustration"
+                          type="button"
+                          onClick={() =>
+                            setAuditedPreview({
+                              url: getAuditedImageUrl(matchedEx),
+                              jp: matchedEx.label_jp,
+                              en: matchedEx.label_en,
+                              si: matchedEx.label_si,
+                            })
+                          }
+                          className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-0.5 transition hover:border-emerald-500"
+                          title={matchedEx.label_en}
                         >
                           <img
-                            src={exImg.img.url}
-                            alt={`Particle ${p.particle} example ${idx + 1}`}
+                            src={getAuditedImageUrl(matchedEx)}
+                            alt={matchedEx.label_en}
                             loading="lazy"
                             referrerPolicy="no-referrer"
                             className="h-full w-full object-contain"
                           />
                         </button>
+                      ) : (
+                        <div
+                          className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border text-center ${badge.bgClass} ${badge.borderClass}`}
+                          title={badge.label}
+                        >
+                          <span className="font-jp text-lg leading-none">{badge.symbol}</span>
+                          <span
+                            className={`mt-0.5 max-w-full truncate px-0.5 text-[7px] font-bold uppercase tracking-tight ${badge.textClass}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="font-jp text-xs font-bold leading-snug text-slate-900">
@@ -566,6 +597,8 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {slice.map((img, i) => {
               const globalIdx = safePage * PAGE_SIZE + i;
+              const bookFolder = img.book_id === 'elem1' ? 'book2' : img.book_id === 'elem2' ? 'book3' : 'book1';
+              const audited = AUDITED_IMAGES.find((a) => a.book === bookFolder && a.file === img.filename);
               return (
                 <button
                   key={`${img.book_id}_${img.filename}`}
@@ -574,15 +607,24 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                 >
                   <div className="aspect-square overflow-hidden bg-white">
                     <img
-                      src={img.url}
-                      alt={`${BOOK_META[img.book_id].short} grammar card ${img.filename}`}
+                      src={resolveMediaUrl(img.url)}
+                      alt={audited ? audited.label_en : `${BOOK_META[img.book_id].short} card ${img.filename}`}
                       loading="lazy"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-contain p-1 transition group-hover:scale-105"
                     />
                   </div>
-                  <div className="border-t border-slate-100 py-1 text-center font-mono-num text-[11px] font-medium text-slate-500">
-                    #{img.filename.replace(/\.[^.]+$/, '')}
+                  <div className="border-t border-slate-100 px-1.5 py-1 text-center">
+                    {audited ? (
+                      <>
+                        <div className="font-jp truncate text-[10px] font-bold text-slate-800">{audited.label_jp}</div>
+                        <div className="truncate text-[9px] text-slate-500">{audited.label_en}</div>
+                      </>
+                    ) : (
+                      <div className="font-mono-num text-[11px] font-medium text-slate-500">
+                        #{img.filename.replace(/\.[^.]+$/, '')}
+                      </div>
+                    )}
                   </div>
                 </button>
               );
@@ -615,14 +657,14 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                     {activePdf?.id === pdf.id ? 'Hide Preview' : 'Preview PDF'}
                   </button>
                   <a
-                    href={pdf.url}
+                    href={resolveMediaUrl(pdf.url)}
                     download={pdf.filename}
                     className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
                   >
                     <Download className="h-4 w-4" />
                   </a>
                   <a
-                    href={pdf.url}
+                    href={resolveMediaUrl(pdf.url)}
                     target="_blank"
                     rel="noreferrer"
                     className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
@@ -642,7 +684,7 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <iframe src={activePdf.url} title={activePdf.title} className="h-[560px] w-full bg-white" />
+              <iframe src={resolveMediaUrl(activePdf.url)} title={activePdf.title} className="h-[560px] w-full bg-white" />
             </div>
           )}
         </div>
@@ -670,7 +712,7 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
               </button>
             </div>
             <img
-              src={lightboxImg.url}
+              src={resolveMediaUrl(lightboxImg.url)}
               alt={lightboxImg.filename}
               referrerPolicy="no-referrer"
               className="max-h-[70vh] w-auto rounded-lg object-contain"
@@ -698,6 +740,41 @@ export const GrammarLibraryView: React.FC<GrammarLibraryViewProps> = ({
                 Next <ChevronRight className="h-4 w-4" />
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Audited Illustration Lightbox Modal */}
+      {auditedPreview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4"
+          onClick={() => setAuditedPreview(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl bg-white p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-jp text-base font-bold text-slate-900">
+                {auditedPreview.jp}
+              </span>
+              <button
+                onClick={() => setAuditedPreview(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <img
+              src={auditedPreview.url}
+              alt={auditedPreview.en}
+              referrerPolicy="no-referrer"
+              className="mt-3 max-h-[55vh] w-full rounded-2xl border border-slate-100 bg-slate-50 object-contain p-2"
+            />
+            <div className="font-si mt-3 text-center text-sm font-bold text-emerald-700">
+              {auditedPreview.si}
+            </div>
+            <div className="text-center text-xs text-slate-500">{auditedPreview.en}</div>
           </div>
         </div>
       )}

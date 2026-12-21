@@ -16,6 +16,8 @@ import { getKanjiBreakdown } from '../data/kanjiMnemonics';
 import { KanjiStrokePad } from './KanjiStrokePad';
 import { KanjiMnemonicVisual } from './KanjiMnemonicVisual';
 import { speakJapanese } from '../utils/speech';
+import { findMatchedImageForKanji, getAuditedImageUrl } from '../data/imageCatalog';
+import kanjiBanner from '../assets/images/kanji_studio_banner_1797848211837.jpg';
 
 interface KanjiViewProps {
   kanjiList: KanjiEntry[];
@@ -74,16 +76,27 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-          Irodori · Complete 400 Kanji
+      <div className="overflow-hidden rounded-3xl border border-emerald-200 bg-white">
+        <div className="relative h-28 w-full overflow-hidden">
+          <img
+            src={kanjiBanner}
+            alt="Japanese calligraphy study desk illustration"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-900/40 to-transparent" />
+          <div className="absolute inset-0 flex flex-col justify-center px-4 text-white">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+              Irodori · Complete 400 Kanji
+            </div>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight drop-shadow-xs">
+              Kanji <span className="font-jp font-semibold text-emerald-100">漢字</span>
+            </h1>
+            <p className="mt-0.5 text-[11px] text-emerald-50/90">
+              Stroke order, audited visuals &amp; Sinhala stories
+            </p>
+          </div>
         </div>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Kanji <span className="font-jp font-semibold text-slate-700">漢字</span>
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Click any kanji for stroke order diagrams, writing practice pad, component break-up, and Sinhala memorization guide.
-        </p>
       </div>
 
       {/* Controls */}
@@ -192,7 +205,26 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                   {activeCard.grade_level} · Lesson {activeCard.lesson}
                 </span>
                 <div className="mt-4 flex items-center gap-5">
-                  <KanjiMnemonicVisual kanji={activeCard} size="sm" />
+                  {(() => {
+                    const matched = findMatchedImageForKanji(
+                      activeCard.kanji,
+                      activeCard.meanings.english,
+                      activeCard.meanings.sinhala,
+                    );
+                    if (matched) {
+                      return (
+                        <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-emerald-200 bg-white p-1.5">
+                          <img
+                            src={getAuditedImageUrl(matched)}
+                            alt={matched.label_en}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                      );
+                    }
+                    return <KanjiMnemonicVisual kanji={activeCard} size="sm" />;
+                  })()}
                   <div className="font-jp text-7xl font-bold text-slate-900">
                     {activeCard.kanji}
                   </div>
@@ -322,7 +354,26 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                       </div>
                     </div>
                   </div>
-                  <KanjiMnemonicVisual kanji={k} size="sm" />
+                  {(() => {
+                    const matched = findMatchedImageForKanji(k.kanji, k.meanings.english, k.meanings.sinhala);
+                    if (matched) {
+                      return (
+                        <div
+                          className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-1"
+                          title={matched.label_en}
+                        >
+                          <img
+                            src={getAuditedImageUrl(matched)}
+                            alt={matched.label_en}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                      );
+                    }
+                    return <KanjiMnemonicVisual kanji={k} size="sm" />;
+                  })()}
                 </button>
 
                 <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
@@ -384,8 +435,39 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
               </button>
             </div>
 
-            {/* Matched Visual Illustration */}
-            <div className="mt-4">
+            {/* Matched Visual Illustration (Audited Real Irodori Art + Mnemonic Anchor) */}
+            <div className="mt-4 space-y-2.5">
+              {(() => {
+                const matched = findMatchedImageForKanji(
+                  detailKanji.kanji,
+                  detailKanji.meanings.english,
+                  detailKanji.meanings.sinhala,
+                );
+                if (!matched) return null;
+                return (
+                  <div className="flex items-center gap-3.5 rounded-xl border border-emerald-200 bg-white p-3">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50 p-1">
+                      <img
+                        src={getAuditedImageUrl(matched)}
+                        alt={matched.label_en}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                        Matched Irodori Illustration
+                      </div>
+                      <div className="font-jp mt-0.5 text-sm font-bold text-slate-900">
+                        {matched.label_jp} · {matched.label_en}
+                      </div>
+                      <div className="font-si text-xs font-medium text-emerald-700">
+                        {matched.label_si}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
               <KanjiMnemonicVisual kanji={detailKanji} size="lg" />
             </div>
 

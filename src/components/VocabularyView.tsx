@@ -14,6 +14,9 @@ import {
 import type { AudioTrack, BookId, VocabRecord } from '../types';
 import { BOOK_META } from '../utils/format';
 import { speakJapanese } from '../utils/speech';
+import { getVisualBadge } from '../utils/visualBadge';
+import { findMatchedImage, getAuditedImageUrl, resolveMediaUrl } from '../data/imageCatalog';
+import vocabBanner from '../assets/images/vocab_study_banner_1797848210558.jpg';
 
 interface VocabularyViewProps {
   vocabulary: VocabRecord[];
@@ -119,22 +122,33 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-            Irodori · 54 Lessons Word Bank
+      <div className="overflow-hidden rounded-3xl border border-emerald-200 bg-white">
+        <div className="relative h-28 w-full overflow-hidden">
+          <img
+            src={vocabBanner}
+            alt="Japanese everyday life vocabulary items illustration"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-900/40 to-transparent" />
+          <div className="absolute inset-0 flex items-center justify-between gap-2 px-4">
+            <div className="text-white">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+                Irodori · 54 Lessons Word Bank
+              </div>
+              <h1 className="mt-0.5 text-xl font-bold tracking-tight drop-shadow-xs">
+                Vocabulary <span className="font-jp font-semibold text-emerald-100">ことば</span>
+              </h1>
+            </div>
+            <button
+              onClick={triggerSenseiReview}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-white shadow-xs transition active:scale-95 hover:bg-emerald-400"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Sensei
+            </button>
           </div>
-          <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">
-            Vocabulary <span className="font-jp font-semibold text-slate-700">ことば</span>
-          </h1>
         </div>
-        <button
-          onClick={triggerSenseiReview}
-          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition active:scale-95"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          Sensei Review
-        </button>
       </div>
 
       {/* Official Irodori Vocabulary Summary Table (A1 + A2 = 54 lessons / 3,633 target) */}
@@ -203,7 +217,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
           </table>
         </div>
         <div className="border-t border-emerald-100 bg-emerald-50/40 px-3.5 py-2 text-[10px] leading-relaxed text-slate-600 font-si">
-          ඇප් එකේ ඇති සත්‍ය වචන <strong className="text-emerald-800">{vocabulary.length}</strong> කටම රූප සහ නිල MP3 ශ්‍රව්‍ය පට (220 MP3s) සම්බන්ධ කර ඇත. ඉතිරි වචන නිල Japan Foundation PDF ගොනුවලින් බාගත කළ හැක.
+          ඇප් එකේ ඇති සත්‍ය වචන <strong className="text-emerald-800">{vocabulary.length}</strong> කටම නිල Irodori චිත්‍ර (audited exact matches) හෝ තේරුමට ගැළපෙන visual badges සහ නිල MP3 ශ්‍රව්‍ය පට (220 MP3s) සම්බන්ධ කර ඇත.
         </div>
       </div>
 
@@ -350,10 +364,10 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
           )}
         </div>
         {activeAudioUrl && (
-          <audio src={activeAudioUrl} controls autoPlay className="mt-2.5 w-full" />
+          <audio src={resolveMediaUrl(activeAudioUrl)} controls autoPlay className="mt-2.5 w-full" />
         )}
         <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
-          {bookAudioTracks.slice(0, 24).map((t) => (
+          {bookAudioTracks.slice(0, 36).map((t) => (
             <button
               key={t.id}
               onClick={() => {
@@ -388,14 +402,32 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
           >
             {!flipped ? (
               <>
-                {currentCard.image_url && (
-                  <img
-                    src={currentCard.image_url}
-                    alt={currentCard.jp}
-                    referrerPolicy="no-referrer"
-                    className="mb-3 h-24 w-24 rounded-2xl border border-slate-100 bg-slate-50 object-contain p-1.5"
-                  />
-                )}
+                {(() => {
+                  const matched = findMatchedImage(currentCard.jp, currentCard.en, currentCard.si);
+                  if (matched) {
+                    return (
+                      <div className="mb-3 flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border border-emerald-200 bg-white p-2 shadow-xs">
+                        <img
+                          src={getAuditedImageUrl(matched)}
+                          alt={matched.label_en}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                    );
+                  }
+                  const badge = getVisualBadge(currentCard.jp, currentCard.en, currentCard.si);
+                  return (
+                    <div
+                      className={`mb-3 flex flex-col items-center justify-center rounded-2xl border px-4 py-2.5 ${badge.bgClass} ${badge.borderClass}`}
+                    >
+                      <span className="font-jp text-3xl leading-none">{badge.symbol}</span>
+                      <span className={`mt-1 text-[10px] font-bold uppercase tracking-wide ${badge.textClass}`}>
+                        {badge.label}
+                      </span>
+                    </div>
+                  );
+                })()}
                 <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                   {BOOK_META[currentCard.book_id].short} · L{currentCard.lesson}
                 </div>
@@ -508,20 +540,42 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    {w.image_url && (
-                      <button
-                        onClick={() => setLightboxWord(w)}
-                        className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-1"
-                      >
-                        <img
-                          src={w.image_url}
-                          alt={w.jp}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-contain"
-                        />
-                      </button>
-                    )}
+                    {(() => {
+                      const matched = findMatchedImage(w.jp, w.en, w.si);
+                      if (matched) {
+                        const url = getAuditedImageUrl(matched);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxWord({ ...w, image_url: url })}
+                            className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-1 transition hover:border-emerald-500"
+                            title={`Audited visual: ${matched.label_en}`}
+                          >
+                            <img
+                              src={url}
+                              alt={matched.label_en}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-contain"
+                            />
+                          </button>
+                        );
+                      }
+                      const badge = getVisualBadge(w.jp, w.en, w.si);
+                      return (
+                        <div
+                          className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border p-1 text-center ${badge.bgClass} ${badge.borderClass}`}
+                          title={badge.label}
+                        >
+                          <span className="font-jp text-xl leading-none">{badge.symbol}</span>
+                          <span
+                            className={`mt-1 max-w-full truncate text-[8px] font-bold uppercase tracking-tight ${badge.textClass}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+                      );
+                    })()}
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
