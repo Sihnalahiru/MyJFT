@@ -116,8 +116,10 @@ export default function App() {
   progressRef.current = progress;
   const docExistsRef = useRef(false);
   const syncReadyRef = useRef(false);
+  const resetInFlightRef = useRef(false);
   const lastUploadedFpRef = useRef('');
   const syncTimerRef = useRef<number | null>(null);
+  const PENDING_RESET_KEY = 'myjft_pending_reset_v1';
 
   // Listen to Firebase Auth readiness & user state
   useEffect(() => {
@@ -179,7 +181,17 @@ export default function App() {
 
         docExistsRef.current = cloud.exists;
         const local = progressRef.current;
-        const merged = cloud.progress ? mergeProgress(local, cloud.progress) : local;
+        const hasPendingReset = (() => {
+          try {
+            return localStorage.getItem(PENDING_RESET_KEY) === '1';
+          } catch {
+            return false;
+          }
+        })();
+
+        // If user performed a reset offline, honor local reset and overwrite cloud instead of merging old data back
+        const merged =
+          hasPendingReset || !cloud.progress ? local : mergeProgress(local, cloud.progress);
 
         saveProgress(merged);
         setProgress(merged);
@@ -188,9 +200,14 @@ export default function App() {
         const mergedFp = progressFingerprint(merged);
         const cloudFp = cloud.progress ? progressFingerprint(cloud.progress) : '';
 
-        if (!cloud.exists || mergedFp !== cloudFp) {
+        if (hasPendingReset || !cloud.exists || mergedFp !== cloudFp) {
           await saveCloudProgress(currentUid, merged, cloud.exists);
           docExistsRef.current = true;
+          try {
+            localStorage.removeItem(PENDING_RESET_KEY);
+          } catch {
+            // ignore
+          }
         }
         lastUploadedFpRef.current = mergedFp;
         syncReadyRef.current = true;
@@ -204,7 +221,7 @@ export default function App() {
         unsubDoc = onSnapshot(
           docRef,
           (snap) => {
-            if (!snap.exists()) return;
+            if (!snap.exists() || resetInFlightRef.current) return;
             docExistsRef.current = true;
             const d = snap.data() as Record<string, unknown>;
             const incomingCloud: UserProgress = {
@@ -223,6 +240,7 @@ export default function App() {
             lastUploadedFpRef.current = incomingFp;
             const mergedLive = mergeProgress(progressRef.current, incomingCloud);
             saveProgress(mergedLive);
+            progressRef.current = mergedLive;
             setProgress(mergedLive);
             setLastSyncedAt(formatSyncTime());
             setSyncStatus('synced');
@@ -254,20 +272,129 @@ export default function App() {
     };
   }, [authReady, uid, authUser]);
 
-  // Debounced auto-sync on local progress mutations (>= 1.8s, skips no-op writes)
+  // Debounced auto-sync on local progress mutations (>= 1.2s, skips no-op writes)
   useEffect(() => {
-    if (!authReady || !uid || !syncReadyRef.current) return;
+    if (!authReady || !uid || !syncReadyRef.current || resetInFlightRef.current) return;
     const fp = progressFingerprint(progress);
     if (fp === lastUploadedFpRef.current) return;
     if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
     syncTimerRef.current = window.setTimeout(() => {
-      void pushProgressToCloud(uid, progress);
-    }, 1800);
+      void pushProgressToCloud(uid, progressRef.current);
+    }, 1200);
     return () => {
       if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress, authReady, uid]);
+
+  // Auto-flush unsynced local changes whenever user focuses app, returns from background, or reconnects
+  useEffect(() => {
+    if (!authReady || !uid) return;
+    const flushNow = () => {
+      if (!syncReadyRef.current || resetInFlightRef.current) return;
+      if (navigator.onLine) {
+        void pushProgressToCloud(uid, progressRef.current);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') flushNow();
+    };
+    window.addEventListener('online', flushNow);
+    window.addEventListener('focus', flushNow);
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('online', flushNow);
+      window.removeEventListener('focus', flushNow);
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, uid]);
+
+  const handleResetSections = async (sections: {
+    quizzes: boolean;
+    kanji: boolean;
+    kana: boolean;
+    vocab: boolean;
+    mockExams: boolean;
+  }): Promise<{ cloudUpdated: boolean; offlineQueued: boolean }> => {
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+
+    const prev = progressRef.current;
+    const allSelected =
+      sections.quizzes &&
+      sections.kanji &&
+      sections.kana &&
+      sections.vocab &&
+      sections.mockExams;
+
+    const next: UserProgress = allSelected
+      ? clearProgress()
+      : {
+          answered: sections.quizzes ? {} : prev.answered,
+          learnedKanji: sections.kanji ? [] : prev.learnedKanji,
+          reviewKanji: sections.kanji ? [] : prev.reviewKanji,
+          kanaMastered: sections.kana ? [] : prev.kanaMastered,
+          vocabMastered: sections.vocab ? [] : prev.vocabMastered || [],
+          mockExams: sections.mockExams ? [] : prev.mockExams,
+        };
+
+    saveProgress(next);
+    progressRef.current = next;
+    setProgress(next);
+
+    const nextFp = progressFingerprint(next);
+    lastUploadedFpRef.current = nextFp;
+
+    if (!authUser) {
+      return { cloudUpdated: false, offlineQueued: false };
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      try {
+        localStorage.setItem(PENDING_RESET_KEY, '1');
+      } catch {
+        // ignore
+      }
+      setSyncStatus('offline');
+      return { cloudUpdated: false, offlineQueued: true };
+    }
+
+    resetInFlightRef.current = true;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      await saveCloudProgress(authUser.uid, next, docExistsRef.current);
+      docExistsRef.current = true;
+      lastUploadedFpRef.current = nextFp;
+      try {
+        localStorage.removeItem(PENDING_RESET_KEY);
+      } catch {
+        // ignore
+      }
+      setLastSyncedAt(formatSyncTime());
+      setSyncStatus('synced');
+      return { cloudUpdated: true, offlineQueued: false };
+    } catch (err) {
+      try {
+        localStorage.setItem(PENDING_RESET_KEY, '1');
+      } catch {
+        // ignore
+      }
+      const quotaMsg = formatQuotaErrorMessage(err);
+      setSyncError(quotaMsg || 'Reset locally; cloud update will retry when online.');
+      setSyncStatus('error');
+      return { cloudUpdated: false, offlineQueued: true };
+    } finally {
+      window.setTimeout(() => {
+        resetInFlightRef.current = false;
+      }, 600);
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setSyncError(null);
@@ -624,8 +751,15 @@ export default function App() {
               onNavigate={navigateTo}
               onStartBookQuiz={handleStartBookQuiz}
               onStartQuizMode={handleStartQuizMode}
-              onImportProgress={(next) => setProgress(next)}
-              onResetProgress={() => setProgress(clearProgress())}
+              onImportProgress={(next) => {
+                saveProgress(next);
+                progressRef.current = next;
+                setProgress(next);
+                if (authUser && navigator.onLine) {
+                  void pushProgressToCloud(authUser.uid, next, true);
+                }
+              }}
+              onResetSections={handleResetSections}
               cloudSyncSlot={
                 <CloudSyncCard
                   user={authUser}

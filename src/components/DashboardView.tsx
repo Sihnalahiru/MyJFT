@@ -36,6 +36,14 @@ export type NavTab =
   | 'exam'
   | 'audio';
 
+export interface ResetSectionsSelection {
+  quizzes: boolean;
+  kanji: boolean;
+  kana: boolean;
+  vocab: boolean;
+  mockExams: boolean;
+}
+
 interface DashboardViewProps {
   summary: CurriculumSummary;
   progress: UserProgress;
@@ -44,7 +52,9 @@ interface DashboardViewProps {
   onStartBookQuiz: (bookId: BookId) => void;
   onStartQuizMode: (mode: 'mistakes' | 'daily10') => void;
   onImportProgress: (next: UserProgress) => void;
-  onResetProgress: () => void;
+  onResetSections: (
+    sections: ResetSectionsSelection,
+  ) => Promise<{ cloudUpdated: boolean; offlineQueued: boolean }>;
   cloudSyncSlot?: React.ReactNode;
 }
 
@@ -70,10 +80,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onStartBookQuiz,
   onStartQuizMode,
   onImportProgress,
-  onResetProgress,
+  onResetSections,
   cloudSyncSlot,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [resetSelection, setResetSelection] = useState<ResetSectionsSelection>({
+    quizzes: true,
+    kanji: true,
+    kana: true,
+    vocab: true,
+    mockExams: true,
+  });
   const [backupNotice, setBackupNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -166,8 +185,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       title: 'Grammar & Particles',
       jp: 'ぶんぽう・じょし',
       meta: `${GRAMMAR_NOTES.length} patterns · ${JAPANESE_PARTICLES.length} particles · ${summary.total_grammar_images} photos`,
-      progressPct: 25,
-      done: false,
+      progressPct:
+        answeredCount > 0
+          ? Math.min(100, Math.round((answeredCount / Math.max(1, summary.total_quizzes)) * 100))
+          : 0,
+      done: answeredCount >= summary.total_quizzes && summary.total_quizzes > 0,
       icon: <FileText className="h-6 w-6" />,
       offsetClass: 'self-end mr-6 sm:mr-10',
       action: () => onNavigate('grammar'),
@@ -231,7 +253,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       title: 'Audio Library (477 MP3s)',
       jp: 'リスニング MP3',
       meta: `${summary.total_grammar_audio} Grammar + ${summary.total_vocab_audio} Vocab`,
-      progressPct: 40,
+      progressPct:
+        progress.mockExams.length > 0 || answeredCount > 0
+          ? Math.min(100, Math.round((answeredCount / Math.max(1, summary.total_quizzes)) * 100))
+          : 0,
       done: false,
       icon: <Headphones className="h-6 w-6" />,
       offsetClass: 'self-start ml-6 sm:ml-10',
@@ -579,35 +604,162 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <div>
-            <div className="text-xs font-bold text-slate-800">Local Study Progress</div>
-            <div className="text-[11px] text-slate-500">Saved on this device automatically</div>
-          </div>
-          {!confirmReset ? (
-            <button
-              onClick={() => setConfirmReset(true)}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset
-            </button>
-          ) : (
-            <div className="flex gap-1.5">
+        <div className="space-y-3 border-t border-slate-100 pt-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-slate-800">Reset Study Progress</div>
+              <div className="text-[11px] text-slate-500">
+                Choose which sections to clear (device &amp; cloud)
+              </div>
+            </div>
+            {!confirmReset && (
               <button
+                type="button"
                 onClick={() => {
-                  onResetProgress();
-                  setConfirmReset(false);
+                  setResetNotice(null);
+                  setConfirmReset(true);
                 }}
-                className="rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
               >
-                Confirm
+                <RotateCcw className="h-3.5 w-3.5" /> Customize Reset
               </button>
-              <button
-                onClick={() => setConfirmReset(false)}
-                className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600"
-              >
-                Cancel
-              </button>
+            )}
+          </div>
+
+          {resetNotice && (
+            <div className="rounded-xl bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800">
+              {resetNotice}
+            </div>
+          )}
+
+          {confirmReset && (
+            <div className="space-y-2.5 rounded-2xl border border-rose-200 bg-rose-50/50 p-3">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold text-rose-900">Select sections to reset:</span>
+                <div className="flex gap-2 font-semibold">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setResetSelection({
+                        quizzes: true,
+                        kanji: true,
+                        kana: true,
+                        vocab: true,
+                        mockExams: true,
+                      })
+                    }
+                    className="text-emerald-700 underline"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setResetSelection({
+                        quizzes: false,
+                        kanji: false,
+                        kana: false,
+                        vocab: false,
+                        mockExams: false,
+                      })
+                    }
+                    className="text-slate-600 underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-xs">
+                {(
+                  [
+                    {
+                      key: 'quizzes',
+                      label: 'Practice Quizzes & Mistakes Deck',
+                      count: `${answeredCount} done`,
+                    },
+                    {
+                      key: 'kanji',
+                      label: 'Kanji Learned & Review',
+                      count: `${progress.learnedKanji.length + progress.reviewKanji.length} saved`,
+                    },
+                    {
+                      key: 'kana',
+                      label: 'Alphabet / Kana Mastered',
+                      count: `${progress.kanaMastered.length} mastered`,
+                    },
+                    {
+                      key: 'vocab',
+                      label: 'Vocabulary Mastered',
+                      count: `${(progress.vocabMastered || []).length} words`,
+                    },
+                    {
+                      key: 'mockExams',
+                      label: 'Mock Exam Score History',
+                      count: `${progress.mockExams.length} exams`,
+                    },
+                  ] as const
+                ).map((item) => (
+                  <label
+                    key={item.key}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                  >
+                    <span className="flex items-center gap-2 font-semibold text-slate-800">
+                      <input
+                        type="checkbox"
+                        checked={resetSelection[item.key]}
+                        onChange={(e) =>
+                          setResetSelection((prev) => ({
+                            ...prev,
+                            [item.key]: e.target.checked,
+                          }))
+                        }
+                        className="h-4 w-4 accent-rose-600"
+                      />
+                      {item.label}
+                    </span>
+                    <span className="font-mono-num text-[10px] font-semibold text-slate-500">
+                      {item.count}
+                    </span>
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={
+                    resetBusy ||
+                    !Object.values(resetSelection).some(Boolean)
+                  }
+                  onClick={() => {
+                    void (async () => {
+                      setResetBusy(true);
+                      const result = await onResetSections(resetSelection);
+                      setResetBusy(false);
+                      setConfirmReset(false);
+                      setResetNotice(
+                        result.cloudUpdated
+                          ? 'Selected progress reset on this device & Google Cloud.'
+                          : result.offlineQueued
+                            ? 'Reset locally — cloud will update automatically when online.'
+                            : 'Selected progress reset on this device.',
+                      );
+                    })();
+                  }}
+                  className="flex-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
+                >
+                  {resetBusy ? 'Resetting...' : 'Reset Selected'}
+                </button>
+                <button
+                  type="button"
+                  disabled={resetBusy}
+                  onClick={() => setConfirmReset(false)}
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
         </div>
