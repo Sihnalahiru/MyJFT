@@ -440,89 +440,140 @@ export default function App() {
         {/* In-App Bottom Sheet: Learn / More */}
         {activeSheet !== 'none' && (
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-[1px]"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 pt-8 backdrop-blur-[1px]"
             onClick={() => setActiveSheet('none')}
           >
             <div
-              className="safe-bottom w-full max-w-lg rounded-t-3xl bg-white p-4 shadow-2xl"
+              className="flex max-h-[82dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {activeSheet === 'learn' ? 'Study Modules' : 'All Sections & Tools'}
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    {activeSheet === 'learn'
-                      ? 'Pick a lesson studio to continue studying'
-                      : 'Quick jump to any MyJFT section or resource'}
-                  </p>
+              {/* Pinned Sheet Header (always visible) */}
+              <div className="shrink-0 border-b border-slate-100 px-4 pb-2.5 pt-2.5">
+                <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-slate-200" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-base font-bold text-slate-900">
+                      {activeSheet === 'learn' ? 'Study Modules' : 'All Sections & Tools'}
+                    </h2>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {activeSheet === 'learn'
+                        ? 'Pick a lesson studio to continue studying'
+                        : 'Quick jump to any MyJFT section or resource'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setActiveSheet('none')}
+                    aria-label="Close menu"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition active:scale-95 hover:bg-slate-200"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                <button
-                  onClick={() => setActiveSheet('none')}
-                  aria-label="Close menu"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600"
-                >
-                  <X className="h-4 w-4" />
-                </button>
               </div>
 
-              <div className="space-y-2">
-                {learnItems.map((item) => {
-                  const selected = tab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => navigateTo(item.id)}
-                      className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition active:scale-[0.99] ${
-                        selected
-                          ? 'border-emerald-400 bg-emerald-50/70'
-                          : 'border-slate-200 bg-white hover:border-emerald-300'
-                      }`}
-                    >
-                      <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.accent}`}
-                      >
-                        {item.icon}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-bold text-slate-900">{item.title}</div>
-                        <div className="truncate text-[11px] text-slate-500">{item.subtitle}</div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <span className="font-mono-num text-[11px] font-semibold text-emerald-700">
-                          {item.meta}
-                        </span>
-                        <ChevronRight className="h-4 w-4 text-slate-400" />
-                      </div>
-                    </button>
-                  );
-                })}
-
-                {activeSheet === 'more' && (
-                  <>
-                    <div className="grid grid-cols-2 gap-2 pt-1">
+              {/* Scrollable Sheet Body */}
+              <div className="safe-bottom flex-1 overflow-y-auto px-4 pt-3">
+                {activeSheet === 'learn' ? (
+                  <div className="space-y-2 pb-2">
+                    {learnItems.map((item) => {
+                      const selected = tab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => navigateTo(item.id)}
+                          className={`flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition active:scale-[0.99] ${
+                            selected
+                              ? 'border-emerald-400 bg-emerald-50/70'
+                              : 'border-slate-200 bg-white hover:border-emerald-300'
+                          }`}
+                        >
+                          <div
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.accent}`}
+                          >
+                            {item.icon}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-bold text-slate-900">{item.title}</div>
+                            <div className="truncate text-[11px] text-slate-500">
+                              {item.subtitle}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <span className="font-mono-num text-[11px] font-semibold text-emerald-700">
+                              {item.meta}
+                            </span>
+                            <ChevronRight className="h-4 w-4 text-slate-400" />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 pb-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      {learnItems.map((item) => {
+                        const selected = tab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            onClick={() => navigateTo(item.id)}
+                            className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left transition active:scale-[0.99] ${
+                              selected
+                                ? 'border-emerald-400 bg-emerald-50/70'
+                                : 'border-slate-200 bg-white hover:border-emerald-300'
+                            }`}
+                          >
+                            <div
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${item.accent}`}
+                            >
+                              {item.icon}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-slate-900">
+                                {item.title}
+                              </div>
+                              <div className="font-mono-num truncate text-[10px] font-semibold text-emerald-700">
+                                {item.meta}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
                       <button
                         onClick={() => navigateTo('quiz')}
-                        className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-left text-xs font-bold text-slate-800"
+                        className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left transition active:scale-[0.99] ${
+                          tab === 'quiz'
+                            ? 'border-emerald-400 bg-emerald-50/70'
+                            : 'border-slate-200 bg-white hover:border-emerald-300'
+                        }`}
                       >
-                        <ListChecks className="h-4 w-4 text-sky-600" />
-                        <span>Practice ({quizzes.length})</span>
-                      </button>
-                      <button
-                        onClick={() => navigateTo('exam')}
-                        className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left text-xs font-bold text-emerald-800"
-                      >
-                        <ClipboardCheck className="h-4 w-4 text-emerald-600" />
-                        <span>Paper 01–16</span>
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                          <ListChecks className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold text-slate-900">Practice</div>
+                          <div className="font-mono-num truncate text-[10px] font-semibold text-emerald-700">
+                            {quizzes.length} Qs
+                          </div>
+                        </div>
                       </button>
                     </div>
+
+                    <button
+                      onClick={() => navigateTo('exam')}
+                      className="flex w-full items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 transition active:scale-[0.99]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <ClipboardCheck className="h-4 w-4 text-emerald-600" />
+                        Mock Exams (Paper 01–16 · 50Q · 60m)
+                      </span>
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
 
                     {tab !== 'exam' && (
                       <button
                         onClick={openFloatingSensei}
-                        className="flex w-full items-center justify-between rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white"
+                        className="flex w-full items-center justify-between rounded-2xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white transition active:scale-[0.99]"
                       >
                         <span className="flex items-center gap-2">
                           <span className="text-sm">🧑‍🏫</span>
@@ -536,12 +587,12 @@ export default function App() {
                       href="https://www.irodori.jpf.go.jp/en/resources.html"
                       target="_blank"
                       rel="noreferrer"
-                      className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700"
+                      className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700"
                     >
                       <span>Official Irodori Resources (irodori.jpf.go.jp)</span>
                       <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
                     </a>
-                  </>
+                  </div>
                 )}
               </div>
             </div>
