@@ -7,6 +7,8 @@ import {
 } from '../data/readingComprehension';
 import type { UserProgress } from '../types';
 import { speakJapanese } from '../utils/speech';
+import { UmiNotesCard } from './UmiNotesCard';
+import { UMI_READING_NOTES } from '../data/umiPaper';
 
 interface ReadingViewProps {
   progress: UserProgress;
@@ -42,6 +44,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({ progress, onAnswer }) 
 
   return (
     <div className="animate-fade-slide space-y-4">
+      <UmiNotesCard sessionLabel="4 වන සැසිය: කියවීම (DOKKAI / READING)" notes={UMI_READING_NOTES} />
       <section className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4">
         <div className="flex items-start justify-between gap-3">
           <div>

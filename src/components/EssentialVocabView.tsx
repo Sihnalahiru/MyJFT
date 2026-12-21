@@ -17,6 +17,8 @@ import {
   type EssentialCategoryId,
 } from '../data/essentialVocabulary';
 import { speakJapanese } from '../utils/speech';
+import { UmiNotesCard } from './UmiNotesCard';
+import { UMI_VOCAB } from '../data/umiPaper';
 import { shuffleArray } from '../utils/format';
 import { CategoryScene } from './CategoryScene';
 import { CountersView } from './CountersView';
@@ -128,6 +130,7 @@ export const EssentialVocabView: React.FC<EssentialVocabViewProps> = ({
 
   return (
     <div className="animate-fade-slide space-y-4">
+      <UmiNotesCard sessionLabel="1 වන සැසිය: වචන මාලාව" notes={UMI_VOCAB} />
       {/* Animated category illustration */}
       <div key={category} className="animate-fade-slide">
         <CategoryScene category={category} />

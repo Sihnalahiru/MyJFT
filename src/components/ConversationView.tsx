@@ -9,6 +9,8 @@ import {
 import { speakJapanese } from '../utils/speech';
 import { shuffleArray } from '../utils/format';
 import { ConfettiBurst } from './ConfettiBurst';
+import { UmiNotesCard } from './UmiNotesCard';
+import { UMI_EXPRESSIONS } from '../data/umiPaper';
 
 interface ConversationViewProps {
   answered: Record<string, { correct: boolean }>;
@@ -99,6 +101,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({ answered, on
 
   return (
     <div className="space-y-4">
+      <UmiNotesCard sessionLabel="2 වන සැසිය: සංවාද සහ ප්‍රකාශන" notes={UMI_EXPRESSIONS} />
       <section className="animate-fade-slide overflow-hidden rounded-3xl border border-emerald-200 bg-white">
         <ConversationScene />
         <div className="p-4 pt-2">

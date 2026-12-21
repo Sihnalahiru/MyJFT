@@ -234,6 +234,14 @@ export const ESSENTIAL_VOCABULARY: EssentialWord[] = ESSENTIAL_CATEGORIES.flatMa
   })),
 );
 
+// UMI paper-update words not already in the categories above (stable ids).
+ESSENTIAL_VOCABULARY.push(
+  { id: 'essential-umi-umi', category: 'places', jp: '海', reading: 'うみ', romaji: 'umi', si: 'සාගරය / මුහුද', en: 'sea / ocean', exampleJp: '海へ行きました。', exampleSi: 'මුහුදට ගියා.' },
+  { id: 'essential-umi-toshokan', category: 'places', jp: '図書館', reading: 'としょかん', romaji: 'toshokan', si: 'පුස්තකාලය', en: 'library', exampleJp: '図書館で本を読みます。', exampleSi: 'පුස්තකාලයේ පොත් කියවනවා.' },
+  { id: 'essential-umi-shawaa', category: 'family', jp: 'シャワーを浴びます', reading: 'しゃわーをあびます', romaji: 'shawaa o abimasu', si: 'ෂවර් එකෙන් නානවා', en: 'take a shower', exampleJp: '朝、シャワーを浴びます。', exampleSi: 'උදේ ෂවර් එකෙන් නානවා.' },
+  { id: 'essential-umi-nigate', category: 'family', jp: '苦手です', reading: 'にがてです', romaji: 'nigate desu', si: 'අකමැතියි / කරන්න බැහැ (දුර්වලයි)', en: 'not good at / dislike', exampleJp: '漢字が苦手です。', exampleSi: 'කන්ජි වලට දුර්වලයි.' },
+);
+
 export function essentialWordsIn(category: EssentialCategoryId): EssentialWord[] {
   return ESSENTIAL_VOCABULARY.filter((w) => w.category === category);
 }

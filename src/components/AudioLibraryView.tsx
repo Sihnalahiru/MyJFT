@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Headphones, Pause, Play, Repeat, SkipBack, SkipForward } from 'lucide-react';
 import type { AudioTrack, BookId, NormalizedQuiz } from '../types';
 import { ListeningExam } from './ListeningExam';
+import { UmiNotesCard } from './UmiNotesCard';
+import { UMI_LISTENING_NOTES } from '../data/umiPaper';
 import { BOOK_META } from '../utils/format';
 import { resolveMediaUrl } from '../data/imageCatalog';
 
@@ -132,6 +134,7 @@ export const AudioLibraryView: React.FC<AudioLibraryViewProps> = ({
 
   return (
     <div className="space-y-5">
+      <UmiNotesCard sessionLabel="3 වන සැසිය: සවන්දීම (CHOUKAI / LISTENING)" notes={UMI_LISTENING_NOTES} />
       <div className="grid grid-cols-2 gap-1.5 rounded-3xl border border-slate-200 bg-white p-1.5">
         <button
           type="button"

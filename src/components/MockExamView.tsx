@@ -15,6 +15,7 @@ import {
 import type { BookId, NormalizedQuiz, TaskCategory } from '../types';
 import { PAST_PAPERS } from '../data/pastPapers';
 import { LATEST_JFT_QUESTIONS } from '../data/latestJftQuestions';
+import { UMI_CONV_EXPR, UMI_LISTENING, UMI_QUESTION_COUNT, UMI_READING, UMI_SCRIPT_VOCAB, UMI_TITLE } from '../data/umiPaper';
 import { formatDuration } from '../utils/format';
 import { AudioPlayerWidget } from './AudioPlayerWidget';
 import { ReadingDocumentCard } from './ReadingDocumentCard';
@@ -430,22 +431,41 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
   onOpenSensei,
   onPracticeCategory,
 }) => {
-  const papers = useMemo(() => buildBalancedMockPapers(quizzes), [quizzes]);
+  const papers = useMemo<BuiltExamPaper[]>(() => {
+    const umiSections = [
+      { def: OFFICIAL_SECTIONS[0], items: UMI_SCRIPT_VOCAB },
+      { def: OFFICIAL_SECTIONS[1], items: UMI_CONV_EXPR },
+      { def: OFFICIAL_SECTIONS[2], items: UMI_LISTENING },
+      { def: OFFICIAL_SECTIONS[3], items: UMI_READING },
+    ];
+    const umiPaper: BuiltExamPaper = {
+      id: 'paper_umi',
+      number: 0,
+      title_en: UMI_TITLE,
+      title_jp: 'UMI セット',
+      badge: '📌 UMI SET · PAPER UPDATE',
+      questionCount: umiSections.reduce((sum, sec) => sum + sec.items.length, 0),
+      totalMinutes: umiSections.reduce((sum, sec) => sum + sec.def.minutes, 0),
+      sections: umiSections,
+    };
+    return [umiPaper, ...buildBalancedMockPapers(quizzes)];
+  }, [quizzes]);
   const [rangeFilter, setRangeFilter] = useState<'all' | '1_8' | '9_16'>('all');
   const [phase, setPhase] = useState<ExamPhase>('setup');
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong'>('all');
   const [activePaper, setActivePaper] = useState<BuiltExamPaper>(() => papers[0]);
 
   const visiblePapers = useMemo(() => {
-    if (rangeFilter === '1_8') return papers.slice(0, 8);
-    if (rangeFilter === '9_16') return papers.slice(8, 16);
+    if (rangeFilter === '1_8') return papers.slice(1, 9);
+    if (rangeFilter === '9_16') return papers.slice(9, 17);
     return papers;
   }, [papers, rangeFilter]);
 
   const totalBankCount =
     quizzes.length +
     PAST_PAPERS.reduce((sum, p) => sum + p.questions.length, 0) +
-    LATEST_JFT_QUESTIONS.length;
+    LATEST_JFT_QUESTIONS.length +
+    UMI_QUESTION_COUNT;
 
   const [sectionsData, setSectionsData] = useState<
     Array<{ def: ExamSectionDef; items: NormalizedQuiz[] }>
@@ -616,7 +636,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
           {visiblePapers.map((paper) => (
             <div
               key={paper.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-emerald-400"
+              className={`rounded-2xl border p-4 transition hover:border-emerald-400 ${paper.id === 'paper_umi' ? 'border-amber-400 bg-amber-50/70' : 'border-slate-200 bg-white'}`}
             >
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="font-bold uppercase tracking-wide text-emerald-700">
@@ -652,7 +672,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
 
               <button
                 onClick={() => startExam(paper)}
-                className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition active:scale-[0.99] hover:bg-emerald-500"
+                className="mt-3.5 inline-flex min-h-[44px] w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition active:scale-[0.99] hover:bg-emerald-500"
               >
                 <Play className="h-4 w-4" />
                 Start {paper.title_en}
