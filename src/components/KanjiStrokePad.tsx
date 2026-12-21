@@ -12,6 +12,7 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
   const [svgFailed, setSvgFailed] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
   const drawingRef = useRef(false);
+  const activePointerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setSvgFailed(false);
@@ -35,7 +36,10 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
     const ctx = getCtx();
     const canvas = canvasRef.current;
     if (!ctx || !canvas) return;
-    canvas.setPointerCapture(e.pointerId);
+    if (activePointerRef.current !== null) return; // ignore extra fingers
+    e.preventDefault();
+    activePointerRef.current = e.pointerId;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* noop */ }
     setHistory((h) => [...h.slice(-15), canvas.toDataURL()]);
     drawingRef.current = true;
     const { x, y } = getPos(e);
@@ -48,7 +52,8 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return;
+    if (!drawingRef.current || e.pointerId !== activePointerRef.current) return;
+    e.preventDefault();
     const ctx = getCtx();
     if (!ctx) return;
     const { x, y } = getPos(e);
@@ -56,8 +61,10 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
     ctx.stroke();
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e && activePointerRef.current !== null && e.pointerId !== activePointerRef.current) return;
     drawingRef.current = false;
+    activePointerRef.current = null;
   };
 
   const clearCanvas = () => {
@@ -115,30 +122,37 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
       <div className="flex flex-col">
         <div className="mb-1.5 flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-600">Trace &amp; Practice</span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => setShowGuide((g) => !g)}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setShowGuide((g) => !g); }}
               title="Toggle guide"
-              className={`rounded-md p-1 text-xs transition ${
-                showGuide ? 'bg-emerald-50 text-emerald-700' : 'text-slate-400 hover:bg-slate-100'
+              aria-label="Toggle guide"
+              aria-pressed={showGuide}
+              className={`inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-xs font-semibold touch-manipulation transition ${
+                showGuide ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'
               }`}
             >
-              <Grid className="h-3.5 w-3.5" />
+              <Grid className="h-4 w-4" /> Guide
             </button>
             <button
-              onClick={handleUndo}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); handleUndo(); }}
               disabled={history.length === 0}
               title="Undo stroke"
-              className="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+              aria-label="Undo stroke"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700 touch-manipulation disabled:opacity-30"
             >
-              <Undo2 className="h-3.5 w-3.5" />
+              <Undo2 className="h-4 w-4" /> Undo
             </button>
             <button
-              onClick={clearCanvas}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); clearCanvas(); }}
               title="Clear pad"
-              className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+              aria-label="Clear pad"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700 touch-manipulation"
             >
-              <Eraser className="h-3.5 w-3.5" />
+              <Eraser className="h-4 w-4" /> Clear
             </button>
           </div>
         </div>
@@ -155,8 +169,9 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
-            className="relative z-10 h-full w-full cursor-crosshair touch-none"
+            onPointerCancel={handlePointerUp}
+            onContextMenu={(e) => e.preventDefault()}
+            className="relative z-10 h-full w-full cursor-crosshair touch-none select-none [-webkit-touch-callout:none]"
           />
         </div>
         <div className="mt-1.5 text-[11px] text-slate-400">

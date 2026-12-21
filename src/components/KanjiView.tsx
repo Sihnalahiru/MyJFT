@@ -145,7 +145,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                 setCardIndex(0);
               }}
               placeholder="Search kanji, English, Sinhala, romaji..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-base focus:border-emerald-500 focus:outline-none sm:text-sm"
             />
           </div>
 
@@ -155,7 +155,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
               setGradeFilter(e.target.value);
               setCardIndex(0);
             }}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 focus:border-emerald-500 focus:outline-none"
+            className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base font-medium text-slate-700 focus:border-emerald-500 focus:outline-none sm:text-sm"
           >
             <option value="all">All Levels (400)</option>
             {grades.map((g) => (
@@ -171,7 +171,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
               setStatusFilter(e.target.value as 'all' | 'learned' | 'review' | 'unseen');
               setCardIndex(0);
             }}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 focus:border-emerald-500 focus:outline-none"
+            className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base font-medium text-slate-700 focus:border-emerald-500 focus:outline-none sm:text-sm"
           >
             <option value="all">All Statuses</option>
             <option value="learned">Learned</option>
@@ -241,7 +241,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                         activeCard.kanji,
                     );
                   }}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                  className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700 touch-manipulation hover:bg-emerald-100"
                 >
                   <Volume2 className="h-3.5 w-3.5" /> Pronounce
                 </button>
@@ -269,13 +269,13 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               onClick={() => setDetailKanji(activeCard)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 touch-manipulation hover:bg-slate-50"
             >
               <PenTool className="h-3.5 w-3.5" /> Stroke Order &amp; Practice
             </button>
             <button
               onClick={() => onToggleReview(activeCard.id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-5 py-2.5 text-sm font-semibold touch-manipulation transition ${
                 reviewKanji.includes(activeCard.id)
                   ? 'border-amber-300 bg-amber-50 text-amber-800'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -285,7 +285,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
             </button>
             <button
               onClick={() => onToggleLearned(activeCard.id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-5 py-2.5 text-sm font-semibold touch-manipulation transition ${
                 learnedKanji.includes(activeCard.id)
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -302,7 +302,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                 setFlipped(false);
                 setCardIndex((i) => Math.max(0, i - 1));
               }}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-40"
+              className="inline-flex items-center gap-1 min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 touch-manipulation disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" /> Prev
             </button>
@@ -312,7 +312,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                 setFlipped(false);
                 setCardIndex((i) => Math.min(filtered.length - 1, i + 1));
               }}
-              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+              className="inline-flex items-center gap-1 min-h-11 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white touch-manipulation disabled:opacity-40"
             >
               Next <ChevronRight className="h-4 w-4" />
             </button>
@@ -379,13 +379,13 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                 <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
                   <button
                     onClick={() => setDetailKanji(k)}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-600 touch-manipulation hover:bg-slate-50"
                   >
                     <PenTool className="h-3 w-3" /> Strokes
                   </button>
                   <button
                     onClick={() => onToggleLearned(k.id)}
-                    className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                    className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border py-2 text-xs font-semibold touch-manipulation transition ${
                       isLearned
                         ? 'border-emerald-600 bg-emerald-600 text-white'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
@@ -403,8 +403,8 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
       {/* KANJI DETAIL MODAL WITH STROKE ORDER, PRACTICE PAD & SINHALA BREAKDOWN */}
       {detailKanji && detailBreakdown && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4"
-          onClick={() => setDetailKanji(null)}
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/70 p-3 touch-pan-y sm:items-center sm:p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setDetailKanji(null); }}
         >
           <div
             className="my-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
@@ -428,8 +428,10 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                 </div>
               </div>
               <button
-                onClick={() => setDetailKanji(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                type="button"
+                aria-label="Close"
+                onClick={(e) => { e.stopPropagation(); setDetailKanji(null); }}
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 touch-manipulation hover:bg-slate-200"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -513,10 +515,12 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                 </div>
                 {detailKanji.readings.onyomi.kana && (
                   <button
-                    onClick={() => speakJapanese(detailKanji.readings.onyomi.kana)}
-                    className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-emerald-700"
+                    type="button"
+                    aria-label="Play onyomi audio"
+                    onClick={(e) => { e.stopPropagation(); speakJapanese(detailKanji.readings.onyomi.kana); }}
+                    className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 touch-manipulation hover:bg-emerald-100"
                   >
-                    <Volume2 className="h-4 w-4" />
+                    <Volume2 className="h-5 w-5" />
                   </button>
                 )}
               </div>
@@ -532,10 +536,12 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                 </div>
                 {detailKanji.readings.kunyomi.kana && (
                   <button
-                    onClick={() => speakJapanese(detailKanji.readings.kunyomi.kana)}
-                    className="rounded-lg p-1.5 text-slate-600 hover:bg-white hover:text-emerald-700"
+                    type="button"
+                    aria-label="Play kunyomi audio"
+                    onClick={(e) => { e.stopPropagation(); speakJapanese(detailKanji.readings.kunyomi.kana); }}
+                    className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 touch-manipulation hover:bg-emerald-100"
                   >
-                    <Volume2 className="h-4 w-4" />
+                    <Volume2 className="h-5 w-5" />
                   </button>
                 )}
               </div>
@@ -543,8 +549,9 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
 
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
-                onClick={() => onToggleReview(detailKanji.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onToggleReview(detailKanji.id); }}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-5 py-2.5 text-sm font-semibold touch-manipulation transition ${
                   reviewKanji.includes(detailKanji.id)
                     ? 'border-amber-300 bg-amber-50 text-amber-800'
                     : 'border-slate-200 bg-white text-slate-700'
@@ -554,8 +561,9 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
                 {reviewKanji.includes(detailKanji.id) ? 'Marked for Review' : 'Mark Review'}
               </button>
               <button
-                onClick={() => onToggleLearned(detailKanji.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onToggleLearned(detailKanji.id); }}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold touch-manipulation transition ${
                   learnedKanji.includes(detailKanji.id)
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-900 text-white hover:bg-slate-800'

@@ -93,7 +93,7 @@ const CharTraceBox: React.FC<CharBoxProps> = ({
         type="button"
         onClick={onAudio}
         title={`Pronounce ${char}`}
-        className="absolute left-1 top-1 z-20 flex h-5 w-5 items-center justify-center rounded-md bg-amber-400/90 text-slate-900 shadow-xs transition active:scale-95"
+        className="absolute left-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-amber-400/90 text-slate-900 shadow-xs touch-manipulation transition active:scale-95"
       >
         <Play className="h-2.5 w-2.5 fill-current" />
       </button>
@@ -109,8 +109,8 @@ const CharTraceBox: React.FC<CharBoxProps> = ({
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
-        onPointerLeave={onUp}
-        className="relative z-10 h-full w-full cursor-crosshair touch-none"
+        onPointerCancel={onUp}
+        className="relative z-10 h-full w-full cursor-crosshair touch-none select-none [-webkit-touch-callout:none]"
       />
     </div>
   );
