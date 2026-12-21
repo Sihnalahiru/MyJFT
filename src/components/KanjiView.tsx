@@ -14,6 +14,9 @@ import {
 import type { KanjiEntry } from '../types';
 import { getKanjiBreakdown } from '../data/kanjiMnemonics';
 import { KanjiStrokePad } from './KanjiStrokePad';
+import { KanjiPaperQuiz } from './KanjiPaperQuiz';
+import { UmiNotesCard } from './UmiNotesCard';
+import { KANJI_PAPER_NOTES, KANJI_PAPER_TITLE_SI } from '../data/kanjiPaper';
 import { KanjiMnemonicVisual } from './KanjiMnemonicVisual';
 import { speakJapanese } from '../utils/speech';
 import { findMatchedImageForKanji, getAuditedImageUrl } from '../data/imageCatalog';
@@ -25,6 +28,7 @@ interface KanjiViewProps {
   reviewKanji: string[];
   onToggleLearned: (id: string) => void;
   onToggleReview: (id: string) => void;
+  onAnswer?: (quizId: string, selected: string, correct: boolean) => void;
 }
 
 export const KanjiView: React.FC<KanjiViewProps> = ({
@@ -33,6 +37,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
   reviewKanji,
   onToggleLearned,
   onToggleReview,
+  onAnswer,
 }) => {
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'learned' | 'review' | 'unseen'>('all');
@@ -98,6 +103,15 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
           </div>
         </div>
       </div>
+
+      <KanjiPaperQuiz onAnswer={onAnswer} />
+
+      <UmiNotesCard
+        title="📌 Paper Notes — Kanji Update"
+        subtitle={KANJI_PAPER_TITLE_SI}
+        sessionLabel="කන්ජි වචන"
+        notes={KANJI_PAPER_NOTES}
+      />
 
       {/* Controls */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">

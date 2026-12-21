@@ -8,6 +8,8 @@ interface UmiNotesCardProps {
   sessionLabel: string;
   notes: UmiNote[];
   defaultOpen?: boolean;
+  title?: string;
+  subtitle?: string;
 }
 
 /** Collapsible 📌 Paper Notes — UMI Set panel for a relevant section. */
@@ -15,6 +17,8 @@ export const UmiNotesCard: React.FC<UmiNotesCardProps> = ({
   sessionLabel,
   notes,
   defaultOpen = false,
+  title = '📌 Paper Notes — UMI Set',
+  subtitle,
 }) => {
   const [open, setOpen] = useState(defaultOpen);
   return (
@@ -27,10 +31,10 @@ export const UmiNotesCard: React.FC<UmiNotesCardProps> = ({
       >
         <span>
           <span className="block text-sm font-bold text-amber-900">
-            📌 Paper Notes — UMI Set
+            {title}
           </span>
           <span className="font-si block text-[11px] font-medium text-amber-800">
-            {UMI_TITLE_SI} · {sessionLabel} · සටහන් {notes.length}ක්
+            {subtitle ?? UMI_TITLE_SI} · {sessionLabel} · සටහන් {notes.length}ක්
           </span>
         </span>
         <ChevronDown

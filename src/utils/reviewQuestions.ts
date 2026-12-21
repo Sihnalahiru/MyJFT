@@ -7,6 +7,7 @@ import { ESSENTIAL_VOCABULARY } from '../data/essentialVocabulary';
 import { COUNTER_TYPES } from '../data/counters';
 import { READING_PASSAGES } from '../data/readingComprehension';
 import { CONVERSATION_QUESTIONS } from '../data/conversation';
+import { KANJI_PAPER_QUESTIONS } from '../data/kanjiPaper';
 import { shuffleArray } from './format';
 
 export interface ReviewQuestion {
@@ -125,6 +126,22 @@ function conversationQuestion(id: string): ReviewQuestion | null {
   };
 }
 
+function kanjiPaperQuestion(id: string): ReviewQuestion | null {
+  const q = KANJI_PAPER_QUESTIONS.find((x) => x.id === id);
+  if (!q) return null;
+  const options = q.options.map((o) => o.text);
+  return {
+    id,
+    kindLabel: '📌 Kanji Paper',
+    prompt: q.sentence.replace(/[【】]/g, ''),
+    promptSub: q.si,
+    options: shuffleArray(options),
+    correct: options[q.correctIndex],
+    explanation: q.explanationSi,
+    speakText: q.speakText,
+  };
+}
+
 function bankQuestion(id: string, quizzes: NormalizedQuiz[]): ReviewQuestion | null {
   const q = quizzes.find((x) => x.quiz_id === id);
   if (!q) return null;
@@ -152,5 +169,6 @@ export function buildReviewQuestion(
   if (id.startsWith('essential-quiz-')) return essentialQuestion(id);
   if (id.startsWith('reading-')) return readingQuestion(id);
   if (id.startsWith('conversation-')) return conversationQuestion(id);
+  if (id.startsWith('kanji-paper-')) return kanjiPaperQuestion(id);
   return bankQuestion(id, quizzes);
 }

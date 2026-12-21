@@ -16,6 +16,7 @@ import type { BookId, NormalizedQuiz, TaskCategory } from '../types';
 import { PAST_PAPERS } from '../data/pastPapers';
 import { LATEST_JFT_QUESTIONS } from '../data/latestJftQuestions';
 import { UMI_CONV_EXPR, UMI_LISTENING, UMI_QUESTION_COUNT, UMI_READING, UMI_SCRIPT_VOCAB, UMI_TITLE } from '../data/umiPaper';
+import { KANJI_PAPER_MOCK } from '../data/kanjiPaper';
 import { formatDuration } from '../utils/format';
 import { AudioPlayerWidget } from './AudioPlayerWidget';
 import { ReadingDocumentCard } from './ReadingDocumentCard';
@@ -369,7 +370,7 @@ export function buildBalancedMockPapers(quizzes: NormalizedQuiz[]): BuiltExamPap
   }));
 
   const pools: Record<ExamSectionDef['id'], NormalizedQuiz[]> = {
-    script_vocab: interleaveByStride([...svIrodori, ...bankBuckets.script_vocab, ...latestSv], 7),
+    script_vocab: interleaveByStride([...svIrodori, ...bankBuckets.script_vocab, ...latestSv, ...KANJI_PAPER_MOCK], 7),
     // Conversation situation questions woven through section 2 so every
     // paper contains several (not just whichever the stride lands on).
     conv_expr: (() => {
@@ -465,7 +466,8 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     quizzes.length +
     PAST_PAPERS.reduce((sum, p) => sum + p.questions.length, 0) +
     LATEST_JFT_QUESTIONS.length +
-    UMI_QUESTION_COUNT;
+    UMI_QUESTION_COUNT +
+    KANJI_PAPER_MOCK.length;
 
   const [sectionsData, setSectionsData] = useState<
     Array<{ def: ExamSectionDef; items: NormalizedQuiz[] }>

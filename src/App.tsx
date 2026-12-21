@@ -720,6 +720,11 @@ export default function App() {
           );
         }
       }
+    } else if (quizId.startsWith('kanji-paper-')) {
+      // Kanji Paper Update quiz: each question counts once per day toward
+      // the daily kanji target; replay is unlimited. Wrong answers already
+      // feed SRS above.
+      updateDaily((prev) => incrementDailyOnce(prev, 'kanji', `kanji-paper:${quizId}`));
     } else if (quizId.startsWith('essential-quiz-')) {
       // Essential Vocabulary quiz: correct answers count toward the daily
       // vocabulary target (once per question per day).
@@ -1088,6 +1093,7 @@ export default function App() {
               reviewKanji={progress.reviewKanji}
               onToggleLearned={handleToggleLearnedKanji}
               onToggleReview={handleToggleReviewKanji}
+              onAnswer={handleAnswer}
             />
           )}
           {tab === 'grammar' && (

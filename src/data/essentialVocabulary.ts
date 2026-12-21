@@ -245,3 +245,21 @@ ESSENTIAL_VOCABULARY.push(
 export function essentialWordsIn(category: EssentialCategoryId): EssentialWord[] {
   return ESSENTIAL_VOCABULARY.filter((w) => w.category === category);
 }
+
+// Kanji Paper Update words not already in the categories above (stable ids).
+ESSENTIAL_VOCABULARY.push(
+  { id: 'essential-kanji-konshuu', category: 'time', jp: '今週', reading: 'こんしゅう', romaji: 'konshuu', si: 'මේ සතිය', en: 'this week', exampleJp: '今週は忙しいです。', exampleSi: 'මේ සතිය කාර්යබහුලයි.' },
+  { id: 'essential-kanji-kyonen', category: 'time', jp: '去年', reading: 'きょねん', romaji: 'kyonen', si: 'ගිය අවුරුද්ද', en: 'last year', exampleJp: '去年、日本へ行きました。', exampleSi: 'ගිය අවුරුද්දේ ජපානයට ගියා.' },
+  { id: 'essential-kanji-otoko', category: 'family', jp: '男', reading: 'おとこ', romaji: 'otoko', si: 'පිරිමි / පුරුෂ', en: 'man / male', exampleJp: '男の人がいます。', exampleSi: 'පිරිමි කෙනෙක් ඉන්නවා.' },
+  { id: 'essential-kanji-josei', category: 'family', jp: '女性', reading: 'じょせい', romaji: 'josei', si: 'කාන්තාවන් / ස්ත්‍රී', en: 'woman / female', exampleJp: '女性が多いです。', exampleSi: 'කාන්තාවන් වැඩියි.' },
+  { id: 'essential-kanji-kaminoke', category: 'family', jp: '髪の毛', reading: 'かみのけ', romaji: 'kaminoke', si: 'කොණ්ඩය', en: 'hair', exampleJp: '髪の毛が長いです。', exampleSi: 'කොණ්ඩය දිගයි.' },
+  { id: 'essential-kanji-tokei', category: 'family', jp: '時計', reading: 'とけい', romaji: 'tokei', si: 'ඔරලෝසුව', en: 'clock / watch', exampleJp: 'この時計は高いです。', exampleSi: 'මේ ඔරලෝසුව මිල අධිකයි.' },
+  { id: 'essential-kanji-ongaku', category: 'family', jp: '音楽', reading: 'おんがく', romaji: 'ongaku', si: 'සංගීතය', en: 'music', exampleJp: '音楽を聞きます。', exampleSi: 'සංගීතය අහනවා.' },
+  { id: 'essential-kanji-nomimono', category: 'food', jp: '飲み物', reading: 'のみもの', romaji: 'nomimono', si: 'බීම', en: 'drink', exampleJp: '飲み物は無料です。', exampleSi: 'බීම නොමිලේ.' },
+  { id: 'essential-kanji-jimusho', category: 'places', jp: '事務所', reading: 'じむしょ', romaji: 'jimusho', si: 'කාර්යාලය', en: 'office', exampleJp: '事務所で働きます。', exampleSi: 'කාර්යාලයේ වැඩ කරනවා.' },
+  { id: 'essential-kanji-higashiguchi', category: 'places', jp: '東口', reading: 'ひがしぐち', romaji: 'higashiguchi', si: 'නැගෙනහිර පිවිසුම', en: 'east exit/entrance', exampleJp: '東口へ行ってください。', exampleSi: 'නැගෙනහිර පිවිසුමට යන්න.' },
+  { id: 'essential-kanji-toukyou', category: 'places', jp: '東京', reading: 'とうきょう', romaji: 'toukyou', si: 'ටෝකියෝ', en: 'Tokyo', exampleJp: '東京へ行きませんか。', exampleSi: 'ටෝකියෝ වලට යන්නේ නැද්ද?' },
+  { id: 'essential-kanji-kouen', category: 'places', jp: '公園', reading: 'こうえん', romaji: 'kouen', si: 'උද්‍යානය', en: 'park', exampleJp: '公園で散歩します。', exampleSi: 'උද්‍යානයේ ඇවිදිනවා.' },
+  { id: 'essential-kanji-yuubinkyoku', category: 'places', jp: '郵便局', reading: 'ゆうびんきょく', romaji: 'yuubinkyoku', si: 'තැපැල් කාර්යාලය', en: 'post office', exampleJp: '郵便局はどこですか。', exampleSi: 'තැපැල් කාර්යාලය කොහේද?' },
+  { id: 'essential-kanji-kyoushitsu', category: 'places', jp: '教室', reading: 'きょうしつ', romaji: 'kyoushitsu', si: 'පන්ති කාමරය', en: 'classroom', exampleJp: '教室にいます。', exampleSi: 'පන්ති කාමරයේ ඉන්නවා.' },
+);
