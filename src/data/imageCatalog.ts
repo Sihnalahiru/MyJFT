@@ -60,7 +60,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '人々 / 会社員',
     label_si: 'පුද්ගලයන්',
     category: 'people',
-    tags: ['人々', 'みなさん', 'みんな', 'everyone', 'colleagues', 'staff', 'intro', 'はじめまして', 'self-introduction'],
+    tags: ['人々', 'みなさん', 'みんな', 'everyone', 'colleagues', 'staff', 'はじめまして', 'self-introduction'],
   },
   {
     id: 'b1_3',
@@ -80,7 +80,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '会話 / 友達',
     label_si: 'මිතුරන් සමඟ කතාබහ',
     category: 'people',
-    tags: ['友達', 'ともだち', 'friend', 'chat', 'cafe', 'カフェ', 'talking', 'タブレット', 'tablet', 'මිතුරා', 'මිතුරිය'],
+    tags: ['友達', 'ともだち', 'friend', 'friends', 'talking', 'මිතුරා', 'මිතුරිය'],
   },
   {
     id: 'b1_5',
@@ -140,7 +140,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'コーヒー',
     label_si: 'කෝපි',
     category: 'drink',
-    tags: ['コーヒー', 'coffee', '珈琲', 'කෝපි', 'cafe', 'drink'],
+    tags: ['コーヒー', 'coffee', '珈琲', 'කෝපි', 'カフェ', 'cafe'],
   },
   {
     id: 'b1_11',
@@ -150,7 +150,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'メニュー / ハンバーガー',
     label_si: 'මෙනුව / බර්ගර්',
     category: 'food',
-    tags: ['メニュー', 'menu', 'バーガー', 'ハンバーガー', 'burger', 'ポテト', 'セット', '注文', 'order', 'මෙනුව'],
+    tags: ['メニュー', 'menu', 'バーガー', 'ハンバーガー', 'burger', 'ポテト', 'fast food', 'මෙනුව'],
   },
   {
     id: 'b1_12',
@@ -160,7 +160,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'レジ / 店員',
     label_si: 'කවුන්ටරයෙන් ඇණවුම් කිරීම',
     category: 'place',
-    tags: ['店員', 'てんいん', 'レジ', 'ください', 'おねがいします', 'fast food', 'counter', 'ඇණවුම්'],
+    tags: ['店員', 'てんいん', 'レジ'],
   },
   {
     id: 'b1_13',
@@ -190,7 +190,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '玄関',
     label_si: 'නිවසේ පිවිසුම',
     category: 'home',
-    tags: ['玄関', 'げんかん', 'entrance', 'door', 'ドア', 'shoes off'],
+    tags: ['玄関', 'げんかん', 'entrance', 'genkan', 'shoes off'],
   },
   {
     id: 'b1_16',
@@ -220,7 +220,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'リビング',
     label_si: 'විසිත්ත කාමරය',
     category: 'home',
-    tags: ['リビング', '居間', 'いま', 'living room', 'sofa', 'ソファ', 'විසිත්ත'],
+    tags: ['リビング', '居間', 'living room', 'sofa', 'ソファ', 'විසිත්ත'],
   },
   {
     id: 'b1_19',
@@ -260,7 +260,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '汚い部屋',
     label_si: 'අපිරිසිදු කාමරය',
     category: 'home',
-    tags: ['汚い', 'きたない', 'messy', 'dirty', '片付け', '散らかる', 'අපිරිසිදු'],
+    tags: ['汚い', 'きたない', '汚れ', '汚れます', 'messy', 'dirty', 'scatter', 'අපිරිසිදු', 'කිළිටි'],
   },
   {
     id: 'b1_24',
@@ -270,7 +270,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '家 / うち',
     label_si: 'නිවස',
     category: 'home',
-    tags: ['家', 'いえ', 'うち', 'house', 'home', '新しい家', 'නිවස', 'ගෙදර'],
+    tags: ['家', 'うち', 'house', '新しい家', 'නිවස', 'ගෙදර'],
   },
   {
     id: 'b1_25',
@@ -340,7 +340,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '会議',
     label_si: 'රැස්වීම',
     category: 'work',
-    tags: ['会議', 'かいぎ', 'meeting', '会議室', 'office', '事務所', 'じむしょ', 'රැස්වීම', 'කාර්යාලය'],
+    tags: ['会議', 'かいぎ', 'meeting', '会議室', '事務所', 'じむしょ', 'office', 'රැස්වීම'],
   },
   {
     id: 'b1_32',
@@ -350,7 +350,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'これ / ここ',
     label_si: 'මෙය (කථිකයා අසල)',
     category: 'grammar',
-    tags: ['これ', 'ここ', 'この', 'kore', 'koko', 'this'],
+    tags: ['これ', 'ここ'],
   },
   {
     id: 'b1_33',
@@ -360,7 +360,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'あれ / あそこ',
     label_si: 'අර (දෙදෙනාගෙන්ම දුර)',
     category: 'grammar',
-    tags: ['あれ', 'あそこ', 'あの', 'are', 'asoko', 'over there'],
+    tags: ['あれ', 'あそこ'],
   },
   {
     id: 'b1_34',
@@ -370,7 +370,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'それ / そこ',
     label_si: 'එය (අසන්නා අසල)',
     category: 'grammar',
-    tags: ['それ', 'そこ', 'その', 'sore', 'soko', 'that'],
+    tags: ['それ', 'そこ'],
   },
   {
     id: 'b1_35',
@@ -380,7 +380,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '上',
     label_si: 'උඩ',
     category: 'grammar',
-    tags: ['上', 'うえ', 'on top', 'above', 'over', 'උඩ'],
+    tags: ['上', 'うえ', 'on top', 'above', 'උඩ'],
   },
   {
     id: 'b1_36',
@@ -390,7 +390,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '下',
     label_si: 'යට',
     category: 'grammar',
-    tags: ['下', 'した', 'under', 'below', 'යට'],
+    tags: ['下', 'under', 'below', 'යට'],
   },
   {
     id: 'b1_37',
@@ -400,7 +400,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '中',
     label_si: 'ඇතුළත',
     category: 'grammar',
-    tags: ['中', 'なか', 'inside', 'within', 'ඇතුළත'],
+    tags: ['中', 'inside', 'within', 'ඇතුළත'],
   },
   {
     id: 'b1_38',
@@ -440,7 +440,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '書きます / 名前',
     label_si: 'නම ලිවීම / අත්සන් කිරීම',
     category: 'action',
-    tags: ['書きます', 'かきます', '書く', '書いて', 'sign', 'write', '書類', 'form', 'write name', 'ලියන්න', 'අත්සන්'],
+    tags: ['書きます', 'かきます', '書く', '書いて', 'sign', 'write', '書類', 'write name', 'ලියන්න', 'අත්සන්'],
   },
   {
     id: 'b1_42',
@@ -500,7 +500,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '置きます',
     label_si: 'බිම තැබීම',
     category: 'action',
-    tags: ['置く', 'おく', '置きます', 'put down', 'place'],
+    tags: ['置く', 'おく', '置きます', 'put down'],
   },
   {
     id: 'b1_48',
@@ -520,7 +520,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '窓を開けます',
     label_si: 'ජනේලය විවෘත කිරීම',
     category: 'home',
-    tags: ['窓', 'まど', '開ける', 'あける', '開けて', 'window', 'open window', 'ජනේලය'],
+    tags: ['窓', '窓を開け', '開けて', 'window', 'open window', 'ජනේලය'],
   },
   {
     id: 'b1_51',
@@ -530,7 +530,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '電話',
     label_si: 'දුරකථන ඇමතුම',
     category: 'work',
-    tags: ['電話', 'でんわ', 'phone', 'telephone', 'call', 'දුරකථන', 'ඇමතුම'],
+    tags: ['電話', 'でんわ', 'phone', 'telephone', 'phone call', 'දුරකථන', 'ඇමතුම'],
   },
   {
     id: 'b1_52',
@@ -540,7 +540,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '会議室',
     label_si: 'රැස්වීම් කාමරය',
     category: 'work',
-    tags: ['会議室', 'かいぎしつ', 'meeting room', 'conference room', 'door', '出口', '入口'],
+    tags: ['会議室', 'かいぎしつ', 'meeting room', 'conference room', '出口', '入口'],
   },
   {
     id: 'b1_53',
@@ -770,7 +770,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'コインロッカー',
     label_si: 'කාසි ලොකර්',
     category: 'place',
-    tags: ['コインロッカー', 'coin locker', 'locker'],
+    tags: ['コインロッカー', 'coin locker'],
   },
   {
     id: 'b1_103',
@@ -820,7 +820,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '洗濯ばさみ',
     label_si: 'රෙදි ක්ලිප්',
     category: 'object',
-    tags: ['洗濯ばさみ', 'clothespin', 'laundry'],
+    tags: ['洗濯ばさみ', 'clothespin', 'clothespins'],
   },
   {
     id: 'b1_109',
@@ -900,7 +900,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'スーツ',
     label_si: 'කබාය සහ ටයි පටිය',
     category: 'clothing',
-    tags: ['スーツ', 'ネクタイ', 'suit', 'necktie', 'engineer', '会社員', 'かいしゃいん'],
+    tags: ['スーツ', 'ネクタイ', 'suit', 'necktie', 'tie'],
   },
   {
     id: 'b1_117',
@@ -940,7 +940,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'これ / あげる',
     label_si: 'දෙනවා / මෙය',
     category: 'grammar',
-    tags: ['あげます', 'あげる', 'give', 'presents', 'දෙනවා'],
+    tags: ['あげます', 'あげる', 'presents'],
   },
   {
     id: 'b1_123',
@@ -1050,7 +1050,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'コップ / 水',
     label_si: 'වීදුරුව / වතුර',
     category: 'drink',
-    tags: ['コップ', 'glass', 'cup', '水', 'みず', 'water', 'වීදුරු', 'වතුර'],
+    tags: ['コップ', '水', 'みず', 'water', 'වීදුරුව', 'වතුර'],
   },
   {
     id: 'b1_141',
@@ -1060,7 +1060,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'お箸',
     label_si: 'චොප්ස්ටික්',
     category: 'object',
-    tags: ['箸', 'はし', 'お箸', '割り箸', 'chopsticks', 'චොප්ස්ටික්'],
+    tags: ['箸', 'お箸', '割り箸', 'chopsticks', 'චොප්ස්ටික්'],
   },
   {
     id: 'b1_143',
@@ -1080,7 +1080,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'いい / 大丈夫',
     label_si: 'හොඳයි / ගැටළුවක් නෑ',
     category: 'people',
-    tags: ['大丈夫', 'だいじょうぶ', 'すごい', 'good', 'great', 'all right', 'fine', 'හොඳයි'],
+    tags: ['大丈夫', 'だいじょうぶ', 'all right', 'okay'],
   },
   {
     id: 'b1_146',
@@ -1110,7 +1110,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '美味しい',
     label_si: 'රසවත් ආහාර',
     category: 'food',
-    tags: ['おいしい', '美味しい', 'おいしかった', 'delicious', 'tasty', 'රස', 'ආහාර'],
+    tags: ['おいしい', '美味しい', 'おいしかった', 'delicious', 'tasty', 'රසවත්'],
   },
   {
     id: 'b1_149',
@@ -1120,7 +1120,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'こんにちは',
     label_si: 'ආයුබෝවන්',
     category: 'people',
-    tags: ['こんにちは', 'hello', 'greeting', 'あいさつ', '挨拶', 'すみません', 'excuse me', 'ආයුබෝවන්'],
+    tags: ['こんにちは', 'hello', 'greeting', 'あいさつ', '挨拶', 'ආයුබෝවන්'],
   },
   {
     id: 'b1_150',
@@ -1190,7 +1190,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '水族館',
     label_si: 'මත්ස්‍යාගාරය',
     category: 'place',
-    tags: ['水族館', 'すいぞくかん', 'aquarium', 'fish', '魚', 'さかな', 'මාළු'],
+    tags: ['水族館', 'すいぞくかん', 'aquarium', 'මත්ස්‍යාගාරය'],
   },
   {
     id: 'b1_158',
@@ -1212,7 +1212,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '会社員 / 挨拶',
     label_si: 'සේවකයන් / ආචාර කිරීම',
     category: 'work',
-    tags: ['会社員', 'かいしゃいん', 'colleague', 'business', 'employee', 'office worker', 'සේවක'],
+    tags: ['会社員', 'かいしゃいん', 'colleague', 'employee', 'office worker', 'සේවක'],
   },
   {
     id: 'b2_6',
@@ -1242,7 +1242,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'レストランの仕事',
     label_si: 'අවන්හල් සේවය',
     category: 'work',
-    tags: ['ウェイトレス', 'waiter', 'serving', 'part-time', 'アルバイト', 'バイト'],
+    tags: ['ウェイトレス', 'waiter', 'waitress', 'serving'],
   },
   {
     id: 'b2_9',
@@ -1302,7 +1302,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '授業 / 勉強',
     label_si: 'පන්ති කාමරය / ඉගෙනීම',
     category: 'study',
-    tags: ['授業', 'じゅぎょう', '教室', 'きょうしつ', '先生', 'せんせい', 'teacher', 'student', '学生', 'がくせい', 'class', 'study', 'පන්ති', 'ගුරු'],
+    tags: ['授業', 'じゅぎょう', '教室', 'きょうしつ', '先生', 'せんせい', 'teacher', 'student', '学生', 'がくせい', 'classroom', 'පන්ති', 'ගුරු'],
   },
   {
     id: 'b2_15',
@@ -1332,7 +1332,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '写真 / カメラ',
     label_si: 'ඡායාරූප ගැනීම',
     category: 'hobby',
-    tags: ['写真', 'しゃしん', 'カメラ', 'camera', 'photo', 'picture', 'ඡායාරූප'],
+    tags: ['写真', 'しゃしん', 'カメラ', 'camera', 'photo', 'photograph', 'ඡායාරූප'],
   },
   {
     id: 'b2_19',
@@ -1342,7 +1342,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'ゲーム',
     label_si: 'වීඩියෝ ක්‍රීඩා',
     category: 'hobby',
-    tags: ['ゲーム', 'video game', 'game', 'gaming'],
+    tags: ['ゲーム', 'video game', 'gaming'],
   },
   {
     id: 'b2_20',
@@ -1352,7 +1352,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '読書 / 本',
     label_si: 'පොත් කියවීම',
     category: 'study',
-    tags: ['本', 'ほん', '読書', 'どくしょ', '読む', 'よむ', 'read', 'reading', 'book', 'පොත', 'කියව'],
+    tags: ['本', 'ほん', '読書', 'どくしょ', '読む', 'よむ', 'book', 'books', 'පොත', 'පොත්'],
   },
   {
     id: 'b2_21',
@@ -1362,7 +1362,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '旅行',
     label_si: 'සංචාරය කිරීම',
     category: 'transport',
-    tags: ['旅行', 'りょこう', 'travel', 'trip', 'suitcase', '国', 'くに', 'country', 'සංචාර'],
+    tags: ['旅行', 'りょこう', 'travel', 'trip', 'suitcase', 'සංචාර'],
   },
   {
     id: 'b2_22',
@@ -1372,7 +1372,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '聞く / ヘッドホン',
     label_si: 'සවන්දීම',
     category: 'hobby',
-    tags: ['聞く', 'きく', '聴く', 'listening', 'headphones', 'podcast', 'සවන්'],
+    tags: ['ヘッドホン', 'headphones', 'podcast', 'イヤホン', 'earphones'],
   },
   {
     id: 'b2_23',
@@ -1402,7 +1402,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '暑い',
     label_si: 'රස්නෙයි / උණුසුම්',
     category: 'weather',
-    tags: ['暑い', 'あつい', 'hot weather', 'sweating', 'summer', '夏', 'なつ', 'රස්නේ', 'රස්නෙ', 'උණුසුම්'],
+    tags: ['暑い', 'あつい', 'hot weather', 'summer', '夏', 'なつ', 'රස්නේ', 'රස්නෙ', 'රස්නය'],
   },
   {
     id: 'b2_29',
@@ -1482,7 +1482,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '晴れ',
     label_si: 'අව්ව / පැහැදිලි අහස',
     category: 'weather',
-    tags: ['晴れ', 'はれ', '太陽', 'sun', 'sunny', 'clear sky', 'හිරු', 'අව්ව', 'දිනය'],
+    tags: ['晴れ', 'はれ', '太陽', 'sunny', 'clear sky', 'හිරු', 'අව්ව'],
   },
   {
     id: 'b2_37',
@@ -1512,7 +1512,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '駅',
     label_si: 'දුම්රිය ස්ථානය',
     category: 'place',
-    tags: ['駅', 'えき', 'station', 'train station', 'さくら駅', 'දුම්රිය ස්ථාන'],
+    tags: ['駅', 'えき', 'train station', 'さくら駅', 'දුම්රිය ස්ථානය', 'දුම්රිය ස්ථාන', 'දුම්රියපළ'],
   },
   {
     id: 'b2_49',
@@ -1592,7 +1592,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '時間 / 遅刻',
     label_si: 'වේලාව / ප්‍රමාදය',
     category: 'action',
-    tags: ['遅刻', 'ちこく', 'late', '13:30', '時間', 'じかん', 'time', 'ප්‍රමාද', 'වේලාව'],
+    tags: ['遅刻', 'ちこく', 'oversleep', '13:30', 'ප්‍රමාද'],
   },
   {
     id: 'b2_60',
@@ -1632,7 +1632,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '日本語教室',
     label_si: 'ජපන් භාෂා පන්තිය',
     category: 'study',
-    tags: ['日本語', 'にほんご', '教室', 'japanese class', 'language', 'すきです', '好きです', 'ජපන්'],
+    tags: ['日本語', 'にほんご', '日本語教室', 'japanese class', 'japanese language'],
   },
   {
     id: 'b2_81',
@@ -1712,7 +1712,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'パン',
     label_si: 'පාන්',
     category: 'food',
-    tags: ['パン', 'bread', 'croissant', 'breakfast', '朝ごはん', 'පාන්'],
+    tags: ['パン', 'bread', 'croissant', 'පාන්'],
   },
   {
     id: 'b2_101',
@@ -1782,7 +1782,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '買う / 自販機',
     label_si: 'බීම මිලදී ගැනීම',
     category: 'action',
-    tags: ['買う', 'かう', '買います', 'buy', 'purchase', 'මිලදී'],
+    tags: ['買います', '買う', '買', 'purchase', 'මිලදී'],
   },
   {
     id: 'b2_115',
@@ -1792,7 +1792,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'お祈り',
     label_si: 'යාච්ඤා කිරීම',
     category: 'culture',
-    tags: ['お祈り', '祈る', 'pray', 'prayer', 'worship', 'mosque', 'hall'],
+    tags: ['お祈り', '祈る', 'pray', 'prayer', 'worship', 'mosque'],
   },
   {
     id: 'b2_116',
@@ -1802,7 +1802,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'タバコ',
     label_si: 'දුම්පානය',
     category: 'health',
-    tags: ['タバコ', 'たばこ', '煙草', 'smoking', 'cigarette', '禁煙', 'දුම්'],
+    tags: ['タバコ', 'たばこ', '煙草', 'smoking', 'cigarette', 'දුම්පානය'],
   },
   {
     id: 'b2_117',
@@ -1812,7 +1812,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '飲みます / お茶',
     label_si: 'තේ පානය',
     category: 'drink',
-    tags: ['飲む', 'のむ', '飲みます', 'お茶', 'おちゃ', '緑茶', 'green tea', 'tea', 'පානය', 'තේ'],
+    tags: ['飲む', 'のむ', '飲みます', 'お茶', 'おちゃ', '緑茶', 'green tea', 'tea', 'තේ'],
   },
   {
     id: 'b2_120',
@@ -1852,7 +1852,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '熱',
     label_si: 'උණ',
     category: 'health',
-    tags: ['熱', 'ねつ', 'fever', 'temperature', 'thermometer', '体温計', 'උණ'],
+    tags: ['熱', 'ねつ', 'fever', 'thermometer', '体温計', 'උණ'],
   },
   {
     id: 'b2_126',
@@ -1862,7 +1862,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '目薬',
     label_si: 'ඇස් බිංදු',
     category: 'health',
-    tags: ['目薬', 'めぐすり', 'eye drops', 'ඇස්'],
+    tags: ['目薬', 'めぐすり', 'eye drops', 'ඇස් බිංදු'],
   },
   {
     id: 'b2_127',
@@ -1892,7 +1892,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '気持ちが悪い',
     label_si: 'ඔක්කාරය / අපහසුතාව',
     category: 'health',
-    tags: ['気持ちが悪い', '吐き気', 'nausea', 'sick', 'dizzy'],
+    tags: ['気持ちが悪い', '吐き気', 'nausea', 'dizzy', 'ඔක්කාරය'],
   },
   {
     id: 'b2_132',
@@ -1942,7 +1942,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '肉',
     label_si: 'මස්',
     category: 'food',
-    tags: ['肉', 'にく', 'ステーキ', 'steak', 'chicken', 'beef', 'meat', 'මස්'],
+    tags: ['肉', 'にく', 'ステーキ', 'steak', 'beef', 'meat', 'මස්'],
   },
   {
     id: 'b2_154',
@@ -1952,7 +1952,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'ホーム / 混んでいる',
     label_si: 'ජනාකීර්ණ දුම්රිය වේදිකාව',
     category: 'transport',
-    tags: ['ホーム', 'platform', 'crowded', '混んでいる', 'commute', '通勤'],
+    tags: ['ホーム', 'platform', 'station platform'],
   },
   {
     id: 'b2_157',
@@ -1982,7 +1982,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '花束',
     label_si: 'මල් කළඹ',
     category: 'culture',
-    tags: ['花束', 'はなたば', 'bouquet', 'flowers', 'present', 'プレゼント', 'gift', 'තෑග්ග'],
+    tags: ['花束', 'はなたば', 'bouquet', 'flowers', 'プレゼント', 'තෑග්ග'],
   },
   {
     id: 'b2_173',
@@ -1992,7 +1992,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '時計',
     label_si: 'ඔරලෝසුව',
     category: 'object',
-    tags: ['時計', 'とけい', 'clock', 'alarm clock', 'watch', 'ඔරලෝසුව'],
+    tags: ['時計', 'とけい', 'clock', 'alarm clock', 'wristwatch', 'ඔරලෝසුව'],
   },
   {
     id: 'b2_174',
@@ -2002,7 +2002,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'Tシャツ',
     label_si: 'ටී-ෂර්ට්',
     category: 'clothing',
-    tags: ['tシャツ', 't-shirt', 'shirt', '服', 'ふく', 'clothes'],
+    tags: ['tシャツ', 't-shirt', 'tshirt', 'shirt'],
   },
   {
     id: 'b2_177',
@@ -2074,7 +2074,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'テレビ',
     label_si: 'රූපවාහිනිය නැරඹීම',
     category: 'hobby',
-    tags: ['テレビ', 'tv', 'television', 'news', 'ニュース', 'රූපවාහිනී'],
+    tags: ['テレビ', 'tv', 'television', 'රූපවාහිනී'],
   },
   {
     id: 'b3_17',
@@ -2174,7 +2174,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '焼く / 肉',
     label_si: 'මස් පුළුස්සනවා',
     category: 'food',
-    tags: ['焼く', 'やく', 'grill', 'roast'],
+    tags: ['焼く', 'grill', 'roast', '焼肉'],
   },
   {
     id: 'b3_37',
@@ -2184,7 +2184,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '秋 / 紅葉',
     label_si: 'සරත් සෘතුව',
     category: 'weather',
-    tags: ['秋', 'あき', '紅葉', 'もみじ', 'autumn', 'fall', 'leaves', 'සරත්'],
+    tags: ['秋', 'あき', '紅葉', 'もみじ', 'autumn', 'autumn leaves', 'momiji', 'සරත්'],
   },
   {
     id: 'b3_40',
@@ -2234,7 +2234,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '言葉 / 外国語',
     label_si: 'භාෂා / ආචාර',
     category: 'study',
-    tags: ['言葉', 'ことば', '外国語', 'language', 'greeting', 'hello', 'bonjour', 'භාෂාව'],
+    tags: ['言葉', 'ことば', '外国語', 'language', 'foreign language', 'bonjour', 'භාෂාව'],
   },
   {
     id: 'b3_66',
@@ -2404,7 +2404,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'ショッピングモール',
     label_si: 'සාප්පු සංකීර්ණය',
     category: 'place',
-    tags: ['ショッピングモール', 'mall', 'store', '店', 'みせ', 'shop', 'වෙළඳසැල'],
+    tags: ['ショッピングモール', 'mall', 'shopping mall', 'スーパー', 'supermarket', '店', 'みせ', 'වෙළඳසැල'],
   },
   {
     id: 'b3_108',
@@ -2414,7 +2414,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '通話禁止',
     label_si: 'දුරකථන ඇමතුම් තහනම්',
     category: 'sign',
-    tags: ['禁止', 'きんし', '通話', 'no phone', 'do not', 'ないでください'],
+    tags: ['通話禁止', 'no phone', 'no calls', '通話'],
   },
   {
     id: 'b3_109',
@@ -2454,7 +2454,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '修理 / パンク',
     label_si: 'බයිසිකල් අලුත්වැඩියාව',
     category: 'action',
-    tags: ['修理', 'しゅうり', 'パンク', 'repair', 'fix', 'flat tire'],
+    tags: ['修理', 'しゅうり', 'パンク', 'repair', 'flat tire', 'අලුත්වැඩියා'],
   },
   {
     id: 'b3_116',
@@ -2474,7 +2474,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '皿洗い',
     label_si: 'පිඟන් සේදීම',
     category: 'home',
-    tags: ['洗う', 'あらう', '皿洗い', 'dish', 'dishes', 'washing dishes'],
+    tags: ['皿洗い', 'dishes', 'washing dishes', 'dishwashing', 'පිඟන්'],
   },
   {
     id: 'b3_123',
@@ -2484,7 +2484,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '断水のお知らせ',
     label_si: 'ජල කප්පාදු දැන්වීම',
     category: 'sign',
-    tags: ['断水', 'お知らせ', 'おしらせ', 'notice', 'announcement', 'water outage', 'දැන්වීම'],
+    tags: ['断水', 'water outage', 'ජල කප්පාදු'],
   },
   {
     id: 'b3_124',
@@ -2494,7 +2494,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: 'ペットボトル',
     label_si: 'වතුර බෝතලය',
     category: 'safety',
-    tags: ['ペットボトル', 'bottle', 'plastic bottle', 'drinking water'],
+    tags: ['ペットボトル', 'plastic bottle', 'water bottle', 'වතුර බෝතල'],
   },
   {
     id: 'b3_125',
@@ -2504,7 +2504,7 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
     label_jp: '消火器 / 火事',
     label_si: 'ගිනි නිවන උපකරණය',
     category: 'safety',
-    tags: ['消火器', '火事', 'かじ', '火', 'ひ', 'fire', 'extinguisher', 'ගින්න', 'ගිනි'],
+    tags: ['消火器', '火事', 'かじ', 'extinguisher', 'fire extinguisher', 'ගිනි නිව'],
   },
   {
     id: 'b3_126',
@@ -2560,37 +2560,102 @@ export const AUDITED_IMAGES: AuditedImageEntry[] = [
 
 const SHORT_JP_IGNORE = new Set(['の', 'に', 'は', 'が', 'を', 'で', 'へ', 'と', 'も', 'か', 'ね', 'よ', 'い', 'た', 'て', 'し']);
 
-function scoreMatch(haystackRaw: string, tags: string[]): number {
-  const haystack = haystackRaw.toLowerCase();
-  if (!haystack.trim()) return 0;
+/**
+ * Strips generic dataset labels ("Listening Expression", "Reading Expression",
+ * "Lesson Expression", grammar form tags) so they never pollute image matching.
+ */
+function sanitizeMeaningText(text?: string | null): string {
+  if (!text) return '';
+  return text
+    .replace(/\b(listening expression|reading expression|lesson expression)\b/gi, ' ')
+    .replace(/\b(dictionary form|dict form|te-form|ta-form|nai-form|masu-form)\b/gi, ' ')
+    .trim();
+}
+
+const EXCLUDED_PAIRS: Array<{ jpIncludes: string; excludeId: string }> = [
+  { jpIncludes: 'お釣り', excludeId: 'b3_40' },
+  { jpIncludes: 'おつり', excludeId: 'b3_40' },
+  { jpIncludes: '窓口', excludeId: 'b1_49' },
+  { jpIncludes: '郵便局', excludeId: 'b1_31' },
+  { jpIncludes: '市役所', excludeId: 'b1_31' },
+  { jpIncludes: '森', excludeId: 'b1_19' },
+  { jpIncludes: '駐車場', excludeId: 'b1_67' },
+  { jpIncludes: '安全靴', excludeId: 'b1_119' },
+  { jpIncludes: '門松', excludeId: 'b2_137' },
+  { jpIncludes: '契約', excludeId: 'b3_35' },
+  { jpIncludes: '企', excludeId: 'b3_96' },
+  { jpIncludes: '走', excludeId: 'b1_141' },
+  { jpIncludes: 'いいえ', excludeId: 'b1_24' },
+  { jpIncludes: 'なかった', excludeId: 'b1_37' },
+  { jpIncludes: 'おごる', excludeId: 'b2_19' },
+  { jpIncludes: '練', excludeId: 'b1_66' },
+  { jpIncludes: '駅', excludeId: 'b1_66' },
+  { jpIncludes: '署', excludeId: 'b2_48' },
+  { jpIncludes: '医', excludeId: 'b2_144' },
+  { jpIncludes: '朝ごはん', excludeId: 'b1_40' },
+];
+
+const SINHALA_CHAR = /[\u0D80-\u0DFF]/;
+const KANA_ONLY = /^[\u3040-\u309F\u30A0-\u30FFー]+$/;
+const HAS_KANJI = /[\u4E00-\u9FFF]/;
+
+function matchTagInField(fieldRaw: string, tagRaw: string, isPrimaryJp: boolean): number {
+  const field = fieldRaw.toLowerCase();
+  const tag = tagRaw.toLowerCase().trim();
+  if (!field || !tag || SHORT_JP_IGNORE.has(tag)) return 0;
+
+  const isAscii = /^[a-z0-9\s\-']+$/i.test(tag);
+  if (isAscii) {
+    if (tag.length < 3) return 0;
+    const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, 'i');
+    if (re.test(field)) {
+      return (tag.length >= 6 ? 12 + tag.length : 8 + tag.length) + (isPrimaryJp ? 6 : 0);
+    }
+    return 0;
+  }
+
+  // Sinhala word-boundary check so substrings like "තේ" in "සිතේ" or "නැව" in "නැවතුම්පොළ" never collide
+  if (SINHALA_CHAR.test(tag)) {
+    const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?:^|[^\\u0D80-\\u0DFF])${escaped}(?:$|[^\\u0D80-\\u0DFF])`);
+    if (re.test(field)) {
+      return 10 + Math.min(tag.length, 6) * 2;
+    }
+    return 0;
+  }
+
+  // Japanese single character or short kana-only tags (<= 3 chars): require standalone token match
+  if (tag.length === 1 || (KANA_ONLY.test(tag) && tag.length <= 3 && !HAS_KANJI.test(tag))) {
+    const tokens = field
+      .split(/[\s,/・、。()（）「」『』\-–—:：;；!?！？]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (tokens.includes(tag)) {
+      return (isPrimaryJp ? 16 : 10) + tag.length * 2;
+    }
+    return 0;
+  }
+
+  // Multi-character Japanese kanji/katakana compounds (>= 2 kanji/kana or >= 4 kana)
+  if (field.includes(tag)) {
+    return (isPrimaryJp ? 18 : 10) + tag.length * 2;
+  }
+  return 0;
+}
+
+function scoreMatch(haystackRaw: string, tags: string[], jpRaw?: string): number {
+  const cleanHay = sanitizeMeaningText(haystackRaw);
+  const cleanJp = (jpRaw || '').trim();
+  if (!cleanHay && !cleanJp) return 0;
 
   let best = 0;
   for (const rawTag of tags) {
-    const tag = rawTag.toLowerCase().trim();
-    if (!tag || SHORT_JP_IGNORE.has(tag)) continue;
-
-    const isAscii = /^[a-z0-9\s\-']+$/i.test(tag);
-    if (isAscii) {
-      if (tag.length < 3) continue;
-      // Word-boundary check so "car" doesn't match "card" or "care", "tea" doesn't match "teacher"
-      const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, 'i');
-      if (re.test(haystack)) {
-        best = Math.max(best, tag.length >= 6 ? 12 + tag.length : 8 + tag.length);
-      }
-    } else {
-      // Japanese / Sinhala exact substring check (require >= 2 chars unless exact Kanji standalone)
-      if (haystack.includes(tag)) {
-        if (tag.length === 1) {
-          // Only match single-character kanji if standalone word/symbol
-          const trimmedParts = haystack.split(/[\s,/・()（）「」]/).map((s) => s.trim());
-          if (trimmedParts.includes(tag)) {
-            best = Math.max(best, 10);
-          }
-        } else {
-          best = Math.max(best, 10 + tag.length * 2);
-        }
-      }
+    if (cleanJp) {
+      best = Math.max(best, matchTagInField(cleanJp, rawTag, true));
+    }
+    if (cleanHay) {
+      best = Math.max(best, matchTagInField(cleanHay, rawTag, false));
     }
   }
   return best;
@@ -2606,19 +2671,25 @@ export function findMatchedImage(
   en?: string | null,
   si?: string | null,
 ): AuditedImageEntry | null {
-  const haystack = [jp || '', en || '', si || ''].join(' ');
+  const cleanEn = sanitizeMeaningText(en);
+  const cleanSi = sanitizeMeaningText(si);
+  const jpText = (jp || '').trim();
+  const secondary = [cleanEn, cleanSi].filter(Boolean).join(' ');
   let bestEntry: AuditedImageEntry | null = null;
   let bestScore = 0;
 
   for (const entry of AUDITED_IMAGES) {
-    const s = scoreMatch(haystack, entry.tags);
+    if (jpText && EXCLUDED_PAIRS.some((x) => x.excludeId === entry.id && jpText.includes(x.jpIncludes))) {
+      continue;
+    }
+    const s = scoreMatch(secondary, entry.tags, jpText);
     if (s > bestScore) {
       bestScore = s;
       bestEntry = entry;
     }
   }
 
-  return bestScore >= 10 ? bestEntry : null;
+  return bestScore >= 12 ? bestEntry : null;
 }
 
 /**

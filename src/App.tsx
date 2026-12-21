@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   ClipboardCheck,
+  Cloud,
   FileText,
   Headphones,
   Home,
@@ -11,6 +12,8 @@ import {
   Loader2,
   Sparkles,
 } from 'lucide-react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
 import type {
   AudioTrack,
   BookId,
@@ -19,10 +22,31 @@ import type {
   KanaEntry,
   KanjiEntry,
   NormalizedQuiz,
+  TaskCategory,
   UserProgress,
   VocabRecord,
 } from './types';
 import { clearProgress, loadProgress, saveProgress } from './utils/storage';
+import {
+  auth,
+  db,
+  formatQuotaErrorMessage,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+  STUDY_LIMITS,
+} from './firebase';
+import {
+  dedupeBounded,
+  fetchCloudProgress,
+  mergeProgress,
+  progressFingerprint,
+  sanitizeAnsweredMap,
+  sanitizeMockExams,
+  saveCloudProgress,
+  upsertUserProfile,
+} from './utils/cloudSync';
+import { CloudSyncCard, type CloudSyncStatus } from './components/CloudSyncCard';
 import { DashboardView, type NavTab } from './components/DashboardView';
 import { QuizView } from './components/QuizView';
 import { MockExamView } from './components/MockExamView';
@@ -32,6 +56,8 @@ import { AudioLibraryView } from './components/AudioLibraryView';
 import { GrammarLibraryView } from './components/GrammarLibraryView';
 import { VocabularyView } from './components/VocabularyView';
 import { AISenseiPopup, type SenseiContext } from './components/AISenseiPopup';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import type { SenseiMode } from './utils/localSensei';
 
 const SECTION_META: Record<NavTab, { label: string; jp: string }> = {
   home: { label: 'Home', jp: 'ホーム' },
@@ -58,6 +84,8 @@ const TOP_MENU_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }
 export default function App() {
   const [tab, setTab] = useState<NavTab>('home');
   const [quizInitialBook, setQuizInitialBook] = useState<BookId | 'all'>('all');
+  const [quizInitialMode, setQuizInitialMode] = useState<'all' | 'mistakes' | 'daily10'>('all');
+  const [quizInitialCategory, setQuizInitialCategory] = useState<TaskCategory | 'all'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,6 +104,194 @@ export default function App() {
     topic: '',
     studiedText: '',
   });
+
+  // Firebase Auth & Cloud Sync state
+  const [authReady, setAuthReady] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const progressRef = useRef<UserProgress>(progress);
+  progressRef.current = progress;
+  const docExistsRef = useRef(false);
+  const syncReadyRef = useRef(false);
+  const lastUploadedFpRef = useRef('');
+  const syncTimerRef = useRef<number | null>(null);
+
+  // Listen to Firebase Auth readiness & user state
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+      if (!user) {
+        syncReadyRef.current = false;
+        docExistsRef.current = false;
+        lastUploadedFpRef.current = '';
+        setSyncStatus('idle');
+        setSyncError(null);
+      }
+    });
+    return unsub;
+  }, []);
+
+  const formatSyncTime = () => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+
+  const pushProgressToCloud = async (uid: string, data: UserProgress, force = false) => {
+    const fp = progressFingerprint(data);
+    if (!force && fp === lastUploadedFpRef.current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSyncStatus('offline');
+      return;
+    }
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      await saveCloudProgress(uid, data, docExistsRef.current);
+      docExistsRef.current = true;
+      lastUploadedFpRef.current = fp;
+      setLastSyncedAt(formatSyncTime());
+      setSyncStatus('synced');
+    } catch (err) {
+      const quotaMsg = formatQuotaErrorMessage(err);
+      setSyncError(quotaMsg || 'Could not sync progress to cloud right now.');
+      setSyncStatus('error');
+    }
+  };
+
+  // On sign-in: upsert profile, merge local + cloud once, attach read-only live listener
+  const uid = authUser?.uid;
+  useEffect(() => {
+    if (!authReady || !uid || !authUser) return;
+    let active = true;
+    let unsubDoc: (() => void) | null = null;
+
+    async function initSync(currentUser: User, currentUid: string) {
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        await upsertUserProfile(currentUser);
+        const cloud = await fetchCloudProgress(currentUid);
+        if (!active) return;
+
+        docExistsRef.current = cloud.exists;
+        const local = progressRef.current;
+        const merged = cloud.progress ? mergeProgress(local, cloud.progress) : local;
+
+        saveProgress(merged);
+        setProgress(merged);
+        progressRef.current = merged;
+
+        const mergedFp = progressFingerprint(merged);
+        const cloudFp = cloud.progress ? progressFingerprint(cloud.progress) : '';
+
+        if (!cloud.exists || mergedFp !== cloudFp) {
+          await saveCloudProgress(currentUid, merged, cloud.exists);
+          docExistsRef.current = true;
+        }
+        lastUploadedFpRef.current = mergedFp;
+        syncReadyRef.current = true;
+        if (!active) return;
+        setLastSyncedAt(formatSyncTime());
+        setSyncStatus('synced');
+
+        // Read-only live listener for cross-device updates (never writes inside onSnapshot)
+        const docRef = doc(db, 'users', currentUid, 'studyState', 'main');
+        const path = `users/${currentUid}/studyState/main`;
+        unsubDoc = onSnapshot(
+          docRef,
+          (snap) => {
+            if (!snap.exists()) return;
+            docExistsRef.current = true;
+            const d = snap.data() as Record<string, unknown>;
+            const incomingCloud: UserProgress = {
+              answered: sanitizeAnsweredMap(d.answeredMap as UserProgress['answered']),
+              learnedKanji: dedupeBounded(d.learnedKanji as string[], STUDY_LIMITS.learnedKanjiMax),
+              reviewKanji: dedupeBounded(d.reviewKanji as string[], STUDY_LIMITS.reviewKanjiMax),
+              kanaMastered: dedupeBounded(d.kanaMastered as string[], STUDY_LIMITS.kanaMasteredMax),
+              vocabMastered: dedupeBounded(
+                d.vocabMastered as string[],
+                STUDY_LIMITS.vocabMasteredMax,
+              ),
+              mockExams: sanitizeMockExams(d.mockExams as UserProgress['mockExams']),
+            };
+            const incomingFp = progressFingerprint(incomingCloud);
+            if (incomingFp === lastUploadedFpRef.current) return;
+            lastUploadedFpRef.current = incomingFp;
+            const mergedLive = mergeProgress(progressRef.current, incomingCloud);
+            saveProgress(mergedLive);
+            setProgress(mergedLive);
+            setLastSyncedAt(formatSyncTime());
+            setSyncStatus('synced');
+          },
+          (error) => {
+            const quotaMsg = formatQuotaErrorMessage(error);
+            if (quotaMsg) {
+              setSyncError(quotaMsg);
+              setSyncStatus('error');
+              return;
+            }
+            handleFirestoreError(error, OperationType.GET, path);
+          },
+        );
+      } catch (err) {
+        if (!active) return;
+        const quotaMsg = formatQuotaErrorMessage(err);
+        setSyncError(quotaMsg || 'Unable to connect to cloud sync.');
+        setSyncStatus(navigator.onLine ? 'error' : 'offline');
+      }
+    }
+
+    void initSync(authUser, uid);
+
+    return () => {
+      active = false;
+      syncReadyRef.current = false;
+      if (unsubDoc) unsubDoc();
+    };
+  }, [authReady, uid, authUser]);
+
+  // Debounced auto-sync on local progress mutations (>= 1.8s, skips no-op writes)
+  useEffect(() => {
+    if (!authReady || !uid || !syncReadyRef.current) return;
+    const fp = progressFingerprint(progress);
+    if (fp === lastUploadedFpRef.current) return;
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
+      void pushProgressToCloud(uid, progress);
+    }, 1800);
+    return () => {
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress, authReady, uid]);
+
+  const handleGoogleSignIn = async () => {
+    setSyncError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      setSyncError(
+        code === 'auth/popup-blocked'
+          ? 'Browser blocked the Google sign-in popup. Please allow popups and try again.'
+          : 'Google sign-in failed. Please try again.',
+      );
+      setSyncStatus('error');
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    setSyncError(null);
+    await signOut(auth);
+  };
 
   useEffect(() => {
     let active = true;
@@ -138,7 +354,11 @@ export default function App() {
   }, []);
 
   const navigateTo = (next: NavTab) => {
-    if (next === 'quiz' && tab !== 'quiz') setQuizInitialBook('all');
+    if (next === 'quiz' && tab !== 'quiz') {
+      setQuizInitialBook('all');
+      setQuizInitialMode('all');
+      setQuizInitialCategory('all');
+    }
     setTab(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -209,8 +429,13 @@ export default function App() {
     });
   };
 
-  const openSenseiWithContext = (section: string, topic = '', studiedText = '') => {
-    setSenseiContext({ section, topic, studiedText });
+  const openSenseiWithContext = (
+    section: string,
+    topic = '',
+    studiedText = '',
+    mode: SenseiMode = 'review',
+  ) => {
+    setSenseiContext({ section, topic, studiedText, mode });
     setSenseiOpen(true);
   };
 
@@ -230,7 +455,7 @@ export default function App() {
                 : tab === 'audio'
                   ? `Official Irodori MP3 audio library (${audioTracks.length} grammar & vocabulary tracks).`
                   : `JFT-Basic roadmap overview. Answered: ${Object.keys(progress.answered).length}/${quizzes.length}, Kanji: ${progress.learnedKanji.length}/${kanji.length}, Kana: ${progress.kanaMastered.length}/${alphabet.length}.`;
-    openSenseiWithContext(label, `${label} Quick Review`, defaultText);
+    openSenseiWithContext(label, `${label} Quick Review`, defaultText, 'review');
   };
 
   const handleFinishExam = (record: UserProgress['mockExams'][number]) => {
@@ -242,6 +467,24 @@ export default function App() {
 
   const handleStartBookQuiz = (bookId: BookId) => {
     setQuizInitialBook(bookId);
+    setQuizInitialMode('all');
+    setQuizInitialCategory('all');
+    setTab('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleStartQuizMode = (mode: 'mistakes' | 'daily10') => {
+    setQuizInitialBook('all');
+    setQuizInitialMode(mode);
+    setQuizInitialCategory('all');
+    setTab('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePracticeCategory = (category: TaskCategory) => {
+    setQuizInitialBook('all');
+    setQuizInitialMode('all');
+    setQuizInitialCategory(category);
     setTab('quiz');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -272,6 +515,7 @@ export default function App() {
     <div className="min-h-screen bg-slate-100">
       {/* Pure Mobile-First iOS / Android App Shell */}
       <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-slate-50 shadow-sm sm:border-x sm:border-slate-200">
+        <OfflineIndicator />
         {/* Sticky Top Header + All 8 Navigation Menus (No Bottom Bar) */}
         <header className="safe-top sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
           {/* Row 1: Brand / Back Button + AI Sensei / Exit CBT */}
@@ -307,14 +551,33 @@ export default function App() {
 
             <div className="flex shrink-0 items-center gap-1.5">
               {tab !== 'exam' ? (
-                <button
-                  onClick={openTopSensei}
-                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs transition active:scale-95 hover:bg-emerald-500"
-                  title="AI Sensei Review"
-                >
-                  <span className="text-xs leading-none">🧑‍🏫</span>
-                  <span>Sensei</span>
-                </button>
+                <>
+                  {authReady && (
+                    <button
+                      type="button"
+                      onClick={() => (authUser ? navigateTo('home') : void handleGoogleSignIn())}
+                      className={`flex h-8 w-8 items-center justify-center rounded-xl border transition active:scale-95 ${
+                        authUser && syncStatus === 'synced'
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+                      }`}
+                      title={
+                        authUser ? `Cloud sync: ${syncStatus}` : 'Sign in with Google for cloud sync'
+                      }
+                      aria-label={authUser ? 'Cloud sync status' : 'Sign in with Google'}
+                    >
+                      <Cloud className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <button
+                    onClick={openTopSensei}
+                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs transition active:scale-95 hover:bg-emerald-500"
+                    title="AI Sensei Review"
+                  >
+                    <span className="text-xs leading-none">🧑‍🏫</span>
+                    <span>Sensei</span>
+                  </button>
+                </>
               ) : (
                 <button
                   onClick={() => navigateTo('home')}
@@ -360,7 +623,23 @@ export default function App() {
               images={grammarImages}
               onNavigate={navigateTo}
               onStartBookQuiz={handleStartBookQuiz}
+              onStartQuizMode={handleStartQuizMode}
+              onImportProgress={(next) => setProgress(next)}
               onResetProgress={() => setProgress(clearProgress())}
+              cloudSyncSlot={
+                <CloudSyncCard
+                  user={authUser}
+                  authReady={authReady}
+                  status={syncStatus}
+                  lastSyncedAt={lastSyncedAt}
+                  errorMessage={syncError}
+                  onSignIn={() => void handleGoogleSignIn()}
+                  onSignOut={() => void handleGoogleSignOut()}
+                  onSyncNow={() => {
+                    if (authUser) void pushProgressToCloud(authUser.uid, progressRef.current, true);
+                  }}
+                />
+              }
             />
           )}
           {tab === 'alphabet' && (
@@ -403,19 +682,34 @@ export default function App() {
               quizzes={quizzes}
               progress={progress}
               initialBook={quizInitialBook}
+              initialMode={quizInitialMode}
+              initialCategory={quizInitialCategory}
               onAnswer={handleAnswer}
+              onOpenSensei={(topic, text, mode) =>
+                openSenseiWithContext('Practice Quiz', topic, text, mode || 'coach')
+              }
             />
           )}
           {tab === 'exam' && (
-            <MockExamView quizzes={quizzes} onFinishExam={handleFinishExam} />
+            <MockExamView
+              quizzes={quizzes}
+              onFinishExam={handleFinishExam}
+              onAnswer={handleAnswer}
+              onPracticeCategory={handlePracticeCategory}
+              onOpenSensei={(topic, text, mode) =>
+                openSenseiWithContext('Mock Exam Review', topic, text, mode || 'coach')
+              }
+            />
           )}
           {tab === 'audio' && <AudioLibraryView tracks={audioTracks} />}
         </main>
 
-        {/* Universal AI Sensei Popup Modal (available on all sections EXCEPT Mock Exam) */}
+        {/* Universal AI Sensei Popup Modal (available across study views + Mock Exam results coach) */}
         <AISenseiPopup
-          open={senseiOpen && tab !== 'exam'}
+          open={senseiOpen && (tab !== 'exam' || senseiContext.mode === 'coach')}
           context={senseiContext}
+          vocabulary={vocabulary}
+          kanji={kanji}
           onClose={() => setSenseiOpen(false)}
         />
       </div>

@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  AlertCircle,
   BookOpen,
   Check,
   ClipboardCheck,
+  Download,
   ExternalLink,
   FileText,
   Flame,
@@ -13,13 +15,15 @@ import {
   RotateCcw,
   Sparkles,
   Trophy,
+  Upload,
 } from 'lucide-react';
 import type { BookId, CurriculumSummary, GrammarImage, UserProgress } from '../types';
 import { formatDuration } from '../utils/format';
-import { VOCABULARY_LIST } from '../data/vocabulary';
+import { exportProgressJson, parseImportedProgress } from '../utils/storage';
 import { GRAMMAR_NOTES } from '../data/grammarNotes';
 import { JAPANESE_PARTICLES } from '../data/particlesAndPhrases';
 import { AUDITED_IMAGES, getAuditedImageUrl } from '../data/imageCatalog';
+import { PWAInstallButton } from './PWAInstallButton';
 import homeHeroBanner from '../assets/images/home_hero_japan_1797848211591.jpg';
 
 export type NavTab =
@@ -38,7 +42,10 @@ interface DashboardViewProps {
   images: GrammarImage[];
   onNavigate: (tab: NavTab) => void;
   onStartBookQuiz: (bookId: BookId) => void;
+  onStartQuizMode: (mode: 'mistakes' | 'daily10') => void;
+  onImportProgress: (next: UserProgress) => void;
   onResetProgress: () => void;
+  cloudSyncSlot?: React.ReactNode;
 }
 
 interface RoadmapNode {
@@ -61,14 +68,49 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   images,
   onNavigate,
   onStartBookQuiz,
+  onStartQuizMode,
+  onImportProgress,
   onResetProgress,
+  cloudSyncSlot,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const answeredValues = Object.values(progress.answered);
   const answeredCount = answeredValues.length;
   const correctCount = answeredValues.filter((a) => a.correct).length;
+  const mistakesCount = answeredValues.filter((a) => !a.correct).length;
   const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
+
+  const handleExport = () => {
+    const json = exportProgressJson(progress);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `myjft-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupNotice({ ok: true, text: 'Backup JSON downloaded successfully.' });
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    const restored = parseImportedProgress(text);
+    if (!restored) {
+      setBackupNotice({ ok: false, text: 'Invalid backup file. Please select a MyJFT JSON file.' });
+      return;
+    }
+    onImportProgress(restored);
+    setBackupNotice({
+      ok: true,
+      text: `Restored ${Object.keys(restored.answered).length} answers & ${restored.learnedKanji.length} kanji.`,
+    });
+  };
 
   const kanaPct = summary.total_kana > 0 ? Math.round((progress.kanaMastered.length / summary.total_kana) * 100) : 0;
   const kanjiPct = summary.total_kanji > 0 ? Math.round((progress.learnedKanji.length / summary.total_kanji) * 100) : 0;
@@ -288,6 +330,52 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
+      {/* Google Login & Cross-Device Cloud Sync */}
+      {cloudSyncSlot}
+
+      {/* Daily Smart Review & Mistakes Deck Card */}
+      <section className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-800">
+              <AlertCircle className="h-3.5 w-3.5" />
+              Daily Review Deck
+            </div>
+            <h2 className="mt-0.5 text-base font-bold text-slate-900">
+              {mistakesCount > 0
+                ? `${mistakesCount} Mistakes Ready to Fix`
+                : 'Due Today — 10 Smart Questions'}
+            </h2>
+            <p className="font-si text-[11px] text-slate-600">
+              වැරදුණු ප්‍රශ්න සහ අද පුහුණු විය යුතු ප්‍රශ්න 10ක්
+            </p>
+          </div>
+          <span className="font-mono-num rounded-2xl bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-900">
+            10Q
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onStartQuizMode('daily10')}
+            className="rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 transition active:scale-[0.98] hover:bg-amber-400"
+          >
+            Start Due Today 10Q
+          </button>
+          <button
+            type="button"
+            onClick={() => onStartQuizMode('mistakes')}
+            className={`rounded-xl border px-3 py-2 text-xs font-bold transition active:scale-[0.98] ${
+              mistakesCount > 0
+                ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            Mistakes ({mistakesCount})
+          </button>
+        </div>
+      </section>
+
       {/* Duolingo-Style Winding Learning Roadmap */}
       <section className="rounded-3xl border border-slate-200 bg-white px-4 py-5">
         <div className="mb-4 flex items-center justify-between">
@@ -442,9 +530,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </section>
 
-      {/* Local Progress Reset */}
-      <section className="rounded-3xl border border-slate-200 bg-white p-4">
-        <div className="flex items-center justify-between gap-3">
+      {/* PWA Install Card */}
+      <PWAInstallButton />
+
+      {/* Backup, Restore & Reset Progress */}
+      <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-bold text-slate-800">Backup &amp; Restore Progress</div>
+            <div className="text-[11px] text-slate-500">
+              Export or move your study data between devices (JSON)
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-1.5">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+            >
+              <Download className="h-3.5 w-3.5" /> Export
+            </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+            >
+              <Upload className="h-3.5 w-3.5" /> Import
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={(e) => void handleImportFile(e)}
+              className="hidden"
+            />
+          </div>
+        </div>
+
+        {backupNotice && (
+          <div
+            className={`rounded-xl px-3 py-1.5 text-[11px] font-semibold ${
+              backupNotice.ok
+                ? 'bg-emerald-50 text-emerald-800'
+                : 'bg-rose-50 text-rose-700'
+            }`}
+          >
+            {backupNotice.text}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <div>
             <div className="text-xs font-bold text-slate-800">Local Study Progress</div>
             <div className="text-[11px] text-slate-500">Saved on this device automatically</div>

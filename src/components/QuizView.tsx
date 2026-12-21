@@ -3,7 +3,9 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  RotateCcw,
   Shuffle,
+  Sparkles,
   Square,
   Volume2,
   XCircle,
@@ -23,23 +25,31 @@ import {
 } from '../utils/japanese';
 
 type PracticeLangMode = 'jp_si_en' | 'jp_si' | 'jp_en' | 'jp';
+type StudyDeckMode = 'all' | 'mistakes' | 'daily10';
 
 interface QuizViewProps {
   quizzes: NormalizedQuiz[];
   progress: UserProgress;
   initialBook?: BookId | 'all';
+  initialMode?: StudyDeckMode;
+  initialCategory?: TaskCategory | 'all';
   onAnswer: (quizId: string, selected: string, correct: boolean) => void;
+  onOpenSensei?: (topic: string, studiedText: string, mode?: 'review' | 'coach') => void;
 }
 
 export const QuizView: React.FC<QuizViewProps> = ({
   quizzes,
   progress,
   initialBook = 'all',
+  initialMode = 'all',
+  initialCategory = 'all',
   onAnswer,
+  onOpenSensei,
 }) => {
   const [bookFilter, setBookFilter] = useState<BookId | 'all'>(initialBook);
   const [lessonFilter, setLessonFilter] = useState<number | 'all'>('all');
-  const [categoryFilter, setCategoryFilter] = useState<TaskCategory | 'all'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<TaskCategory | 'all'>(initialCategory);
+  const [studyMode, setStudyMode] = useState<StudyDeckMode>(initialMode);
   const [showFurigana, setShowFurigana] = useState(true);
   const [langMode, setLangMode] = useState<PracticeLangMode>('jp_si_en');
   const showSinhala = langMode === 'jp_si_en' || langMode === 'jp_si';
@@ -51,11 +61,26 @@ export const QuizView: React.FC<QuizViewProps> = ({
   useEffect(() => {
     setBookFilter(initialBook);
     setLessonFilter('all');
+    setCategoryFilter(initialCategory);
+    setStudyMode(initialMode);
     setCurrentIndex(0);
     setShuffledOrder(null);
-  }, [initialBook]);
+  }, [initialBook, initialMode, initialCategory]);
 
   useEffect(() => () => stopSpeaking(), []);
+
+  const mistakesList = useMemo(
+    () => quizzes.filter((q) => progress.answered[q.quiz_id] && !progress.answered[q.quiz_id].correct),
+    [quizzes, progress.answered],
+  );
+
+  const daily10Ids = useMemo(() => {
+    const wrongOldFirst = [...mistakesList]
+      .sort((a, b) => (progress.answered[a.quiz_id]?.timestamp || 0) - (progress.answered[b.quiz_id]?.timestamp || 0))
+      .map((q) => q.quiz_id);
+    const unanswered = quizzes.filter((q) => !progress.answered[q.quiz_id]).map((q) => q.quiz_id);
+    return new Set([...wrongOldFirst, ...unanswered].slice(0, 10));
+  }, [mistakesList, quizzes, progress.answered]);
 
   const availableLessons = useMemo(() => {
     const set = new Set<number>();
@@ -67,8 +92,14 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const filtered = useMemo(() => {
     const base = quizzes.filter((q) => {
-      if (bookFilter !== 'all' && q.book_id !== bookFilter) return false;
-      if (lessonFilter !== 'all' && q.lesson !== lessonFilter) return false;
+      if (studyMode === 'mistakes') {
+        const ans = progress.answered[q.quiz_id];
+        if (!ans || ans.correct) return false;
+      } else if (studyMode === 'daily10') {
+        if (!daily10Ids.has(q.quiz_id)) return false;
+      }
+      if (studyMode === 'all' && bookFilter !== 'all' && q.book_id !== bookFilter) return false;
+      if (studyMode === 'all' && lessonFilter !== 'all' && q.lesson !== lessonFilter) return false;
       if (categoryFilter !== 'all' && q.task_category !== categoryFilter) return false;
       return true;
     });
@@ -84,7 +115,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     }
     ordered.push(...map.values());
     return ordered;
-  }, [quizzes, bookFilter, lessonFilter, categoryFilter, shuffledOrder]);
+  }, [quizzes, bookFilter, lessonFilter, categoryFilter, studyMode, daily10Ids, progress.answered, shuffledOrder]);
 
   const safeIndex = Math.min(currentIndex, Math.max(0, filtered.length - 1));
   const current = filtered[safeIndex];
@@ -127,6 +158,34 @@ export const QuizView: React.FC<QuizViewProps> = ({
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+        {/* Study Deck Pills: All / Mistakes / Due Today 10Q */}
+        <div className="mb-3 grid grid-cols-3 gap-1.5">
+          {(
+            [
+              { id: 'all', label: `All (${quizzes.length})` },
+              { id: 'mistakes', label: `Mistakes (${mistakesList.length})` },
+              { id: 'daily10', label: `Due Today 10Q` },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => handleFilterChange(() => setStudyMode(m.id))}
+              className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition whitespace-nowrap ${
+                studyMode === m.id
+                  ? m.id === 'mistakes'
+                    ? 'border-rose-500 bg-rose-600 text-white'
+                    : m.id === 'daily10'
+                      ? 'border-amber-500 bg-amber-500 text-slate-950'
+                      : 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="font-mono-num text-sm text-slate-600">
             {filtered.length} questions · {filteredAnswered} answered · {filteredCorrect} correct
@@ -228,8 +287,21 @@ export const QuizView: React.FC<QuizViewProps> = ({
       </div>
 
       {!current ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          No questions match the selected filters.
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <p className="text-sm font-semibold text-slate-700">
+            {studyMode === 'mistakes'
+              ? 'No wrong answers left in your Mistakes Deck! Great job!'
+              : 'No questions match the selected filters.'}
+          </p>
+          {studyMode !== 'all' && (
+            <button
+              type="button"
+              onClick={() => handleFilterChange(() => setStudyMode('all'))}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Back to All Quizzes
+            </button>
+          )}
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -417,6 +489,33 @@ export const QuizView: React.FC<QuizViewProps> = ({
                 <p className="font-si mt-1.5 text-sm leading-relaxed">
                   {current.explanation_sinhala}
                 </p>
+              )}
+              {!savedAnswer.correct && onOpenSensei && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const chosenOpt = current.options.find((o) => o.id === savedAnswer.selected);
+                    const correctOpt = current.options.find((o) => o.id === current.correct_answer);
+                    const studiedText = [
+                      `Question (JP): ${current.question_japanese}`,
+                      current.question_sinhala ? `Question (SI): ${current.question_sinhala}` : '',
+                      `Student chose (WRONG): ${chosenOpt ? `${chosenOpt.id}. ${chosenOpt.text}` : savedAnswer.selected}`,
+                      `Correct answer: ${correctOpt ? `${correctOpt.id}. ${correctOpt.text}` : current.correct_answer}`,
+                      current.explanation_sinhala ? `Official explanation: ${current.explanation_sinhala}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join('\n');
+                    onOpenSensei(
+                      `Wrong Answer Coach · L${current.lesson}`,
+                      studiedText,
+                      'coach',
+                    );
+                  }}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition active:scale-95 hover:bg-emerald-500"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Ask Sensei Why?
+                </button>
               )}
             </div>
           )}

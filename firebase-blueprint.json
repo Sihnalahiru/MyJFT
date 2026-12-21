@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile information for MyJFT cloud sync (PII isolated).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document parent userId.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email (private to owner).",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL from Google Sign-In.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": ["ownerId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserStudyState": {
+      "title": "UserStudyState",
+      "description": "Compact per-user study progress synced across devices (quiz answers, learned kanji, mastered kana/vocab, and recent mock exam summaries).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document parent userId.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "answeredMap": {
+          "type": "object",
+          "description": "Map of quizId to answer summary { selected, correct, timestamp } (max 900 keys)."
+        },
+        "learnedKanji": {
+          "type": "array",
+          "description": "IDs of learned kanji characters (max 500)."
+        },
+        "reviewKanji": {
+          "type": "array",
+          "description": "IDs of kanji flagged for review (max 500)."
+        },
+        "kanaMastered": {
+          "type": "array",
+          "description": "Mastered hiragana characters (max 200)."
+        },
+        "vocabMastered": {
+          "type": "array",
+          "description": "IDs of mastered vocabulary entries (max 2000)."
+        },
+        "mockExams": {
+          "type": "array",
+          "description": "Most recent 25 mock exam score summaries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the study state was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "ownerId",
+        "answeredMap",
+        "learnedKanji",
+        "reviewKanji",
+        "kanaMastered",
+        "vocabMastered",
+        "mockExams",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only Google account profile (PII isolated under private subcollection)."
+    },
+    "/users/{userId}/studyState/main": {
+      "schema": { "$ref": "#/entities/UserStudyState" },
+      "description": "Owner-only MyJFT study progress document synced automatically across signed-in devices."
+    }
+  }
+}

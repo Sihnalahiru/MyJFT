@@ -1,0 +1,158 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Hardened Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidProfile(data, userId) {
+      return (
+        data.keys().hasAll(['ownerId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'displayName', 'email', 'photoUrl', 'createdAt', 'updatedAt']) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isBoundedString(data.displayName, 0, 100) &&
+        isBoundedString(data.email, 3, 200) &&
+        (!('photoUrl' in data) || isBoundedString(data.photoUrl, 0, 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp
+      );
+    }
+
+    function isValidStudyState(data, userId) {
+      return (
+        data.keys().hasAll([
+          'ownerId',
+          'answeredMap',
+          'learnedKanji',
+          'reviewKanji',
+          'kanaMastered',
+          'vocabMastered',
+          'mockExams',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'answeredMap',
+          'learnedKanji',
+          'reviewKanji',
+          'kanaMastered',
+          'vocabMastered',
+          'mockExams',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.answeredMap is map &&
+        data.answeredMap.size() <= 900 &&
+        isBoundedStringList(data.learnedKanji, 500) &&
+        isBoundedStringList(data.reviewKanji, 500) &&
+        isBoundedStringList(data.kanaMastered, 200) &&
+        isBoundedStringList(data.vocabMastered, 2000) &&
+        data.mockExams is list &&
+        data.mockExams.size() <= 25 &&
+        (data.mockExams.size() == 0 || data.mockExams[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp
+      );
+    }
+
+    // ---------- Private User Profile (PII Isolated) ----------
+    match /users/{userId}/private/profile {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if (
+        isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time
+      );
+
+      allow update: if (
+        isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt'])
+      );
+
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+
+    // ---------- Private User Study Progress (Cloud Sync) ----------
+    match /users/{userId}/studyState/main {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if (
+        isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidStudyState(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time
+      );
+
+      allow update: if (
+        isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidStudyState(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'answeredMap',
+          'learnedKanji',
+          'reviewKanji',
+          'kanaMastered',
+          'vocabMastered',
+          'mockExams',
+          'updatedAt'
+        ])
+      );
+
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+  }
+}

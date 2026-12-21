@@ -356,6 +356,32 @@ function loadVocabulary(
     });
   }
 
+  const HAS_JP = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/;
+  const HAS_KOREAN = /[\uAC00-\uD7AF\u1100-\u11FF]/;
+  const NON_JP_FIXES: Record<string, { jp: string; furigana: string; romaji: string; en: string; si: string }> = {
+    'අඩ මිලකට': { jp: '半額', furigana: 'はんがく', romaji: 'hangaku', en: '50% Off / Half Price', si: 'අඩ මිලකට' },
+    'නොමිලේ': { jp: '無料', furigana: 'むりょう', romaji: 'muryou', en: 'Free of charge', si: 'නොමිලේ' },
+    'යෙන් 10ක් අඩුයි': { jp: '10円引き', furigana: 'じゅうえんびき', romaji: 'juu-en biki', en: '10 Yen Off', si: 'යෙන් 10ක් අඩුයි' },
+    'හදිසි පිටවීම': { jp: '非常口', furigana: 'ひじょうぐち', romaji: 'hijouguchi', en: 'Emergency Exit', si: 'හදිසි පිටවීම' },
+    'විදුලි සෝපානය': { jp: 'エレベーター', furigana: 'えれべーたー', romaji: 'erebeetaa', en: 'Elevator', si: 'විදුලි සෝපානය' },
+    'පඩිපෙළ': { jp: '階段', furigana: 'かいだん', romaji: 'kaidan', en: 'Stairs', si: 'පඩිපෙළ' },
+    'වැසිකිළිය': { jp: 'トイレ', furigana: 'といれ', romaji: 'toire', en: 'Restroom / Toilet', si: 'වැසිකිළිය' },
+    'පිටවීමේ දොර': { jp: '出口', furigana: 'でぐち', romaji: 'deguchi', en: 'Exit', si: 'පිටවීමේ දොර' },
+    'දුම්රියපළ': { jp: '駅', furigana: 'えき', romaji: 'eki', en: 'Station', si: 'දුම්රියපළ' },
+    'ඌරු මස්': { jp: '豚肉', furigana: 'ぶたにく', romaji: 'butaniku', en: 'Pork', si: 'ඌරු මස්' },
+    'හරක් මස්': { jp: '牛肉', furigana: 'ぎゅうにく', romaji: 'gyuuniku', en: 'Beef', si: 'හරක් මස්' },
+    'කුකුළු මස්': { jp: '鶏肉', furigana: 'とりにく', romaji: 'toriniku', en: 'Chicken', si: 'කුකුළු මස්' },
+    'යන එන දෙපැත්තටම': { jp: '往復', furigana: 'おうふく', romaji: 'oufuku', en: 'Round trip', si: 'යන එන දෙපැත්තටම' },
+    'එක් පැත්තකට පමණක්': { jp: '片道', furigana: 'かたみち', romaji: 'katamichi', en: 'One-way', si: 'එක් පැත්තකට පමණක්' },
+    'මාසික ප්‍රවේශපත්‍රය': { jp: '定期券', furigana: 'ていきけん', romaji: 'teikiken', en: 'Season pass', si: 'මාසික ප්‍රවේශපත්‍රය' },
+    'Address': { jp: '住所', furigana: 'じゅうしょ', romaji: 'juusho', en: 'Address', si: 'ලිපිනය' },
+    'Name': { jp: '名前', furigana: 'なまえ', romaji: 'namae', en: 'Name', si: 'නම' },
+    'Phone Number': { jp: '電話番号', furigana: 'でんわばんごう', romaji: 'denwa bangou', en: 'Phone Number', si: 'දුරකථන අංකය' },
+    'ඇතුළුවීම තහනම්': { jp: '立入禁止', furigana: 'たちいりきんし', romaji: 'tachiiri kinshi', en: 'Do not enter', si: 'ඇතුළුවීම තහනම්' },
+    'කරුණාකර වාඩි වන්න': { jp: 'どうぞお座りください', furigana: 'どうぞおすわりください', romaji: 'douzo osuwari kudasai', en: 'Please sit down', si: 'කරුණාකර වාඩි වන්න' },
+    'කෑම ගැනීම තහනම්ය': { jp: '飲食禁止', furigana: 'いんしょくきんし', romaji: 'inshoku kinshi', en: 'No eating or drinking', si: 'කෑම ගැනීම තහනම්ය' },
+  };
+
   for (const q of quizzes) {
     const topicLabel = q.can_do_title_sinhala
       ? q.can_do_title_sinhala.slice(0, 34) + (q.can_do_title_sinhala.length > 34 ? '…' : '')
@@ -363,9 +389,30 @@ function loadVocabulary(
     for (const opt of q.options) {
       const m = String(opt.text || '').match(/^([^(]+)\(([^)]+)\)\s*$/);
       if (!m) continue;
-      const jp = m[1].trim();
-      const si = m[2].trim();
-      if (!jp || !si || jp.length > 28 || seen.has(jp)) continue;
+      let jp = m[1].trim();
+      let si = m[2].trim();
+      let furigana = '';
+      let romaji = '';
+      let en =
+        q.task_category === 'listening'
+          ? 'Listening Expression'
+          : q.task_category === 'reading'
+            ? 'Reading Expression'
+            : 'Lesson Expression';
+
+      if (!jp || !si || HAS_KOREAN.test(jp) || HAS_KOREAN.test(si)) continue;
+
+      if (!HAS_JP.test(jp)) {
+        const fixed = NON_JP_FIXES[jp];
+        if (!fixed) continue;
+        jp = fixed.jp;
+        furigana = fixed.furigana;
+        romaji = fixed.romaji;
+        en = fixed.en;
+        si = fixed.si;
+      }
+
+      if (jp.length > 28 || seen.has(jp)) continue;
       seen.add(jp);
       const audio = pickVocabAudio(vocabAudioByBook, q.book_id, q.lesson);
       records.push({
@@ -374,14 +421,9 @@ function loadVocabulary(
         lesson: Math.max(1, Math.min(18, q.lesson || 1)),
         topic: topicLabel,
         jp,
-        furigana: '',
-        romaji: '',
-        en:
-          q.task_category === 'listening'
-            ? 'Listening Expression'
-            : q.task_category === 'reading'
-              ? 'Reading Expression'
-              : 'Lesson Expression',
+        furigana,
+        romaji,
+        en,
         si,
         source: 'quiz',
         image_url: null,

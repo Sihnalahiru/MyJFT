@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -7,10 +8,11 @@ import {
   Flag,
   Play,
   RotateCcw,
+  Sparkles,
   Trophy,
   XCircle,
 } from 'lucide-react';
-import type { BookId, NormalizedQuiz } from '../types';
+import type { BookId, NormalizedQuiz, TaskCategory } from '../types';
 import { PAST_PAPERS } from '../data/pastPapers';
 import { LATEST_JFT_QUESTIONS } from '../data/latestJftQuestions';
 import { formatDuration } from '../utils/format';
@@ -36,6 +38,9 @@ interface MockExamViewProps {
     durationSec: number;
     books: BookId[];
   }) => void;
+  onAnswer?: (quizId: string, selected: string, correct: boolean) => void;
+  onOpenSensei?: (topic: string, studiedText: string, mode?: 'review' | 'coach') => void;
+  onPracticeCategory?: (category: TaskCategory) => void;
 }
 
 export interface ExamSectionDef {
@@ -369,10 +374,17 @@ export function buildBalancedMockPapers(quizzes: NormalizedQuiz[]): BuiltExamPap
 
 type ExamPhase = 'setup' | 'running' | 'results';
 
-export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExam }) => {
+export const MockExamView: React.FC<MockExamViewProps> = ({
+  quizzes,
+  onFinishExam,
+  onAnswer,
+  onOpenSensei,
+  onPracticeCategory,
+}) => {
   const papers = useMemo(() => buildBalancedMockPapers(quizzes), [quizzes]);
   const [rangeFilter, setRangeFilter] = useState<'all' | '1_8' | '9_16'>('all');
   const [phase, setPhase] = useState<ExamPhase>('setup');
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong'>('all');
   const [activePaper, setActivePaper] = useState<BuiltExamPaper>(() => papers[0]);
 
   const visiblePapers = useMemo(() => {
@@ -450,8 +462,19 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
   const finalizeExam = () => {
     stopSpeaking();
     setConfirmEndSection(false);
+    setReviewFilter('all');
     const allItems = sectionsData.flatMap((s) => s.items);
     const score = allItems.filter((q) => answers[q.quiz_id] === q.correct_answer).length;
+    if (onAnswer) {
+      for (const q of allItems) {
+        if (!q.quiz_id.startsWith('bank_') && !q.quiz_id.startsWith('jft_latest_')) {
+          const picked = answers[q.quiz_id];
+          if (picked) {
+            onAnswer(q.quiz_id, picked, picked === q.correct_answer);
+          }
+        }
+      }
+    }
     onFinishExam({
       id: `${activePaper.id}_${Date.now()}`,
       date: new Date().toISOString(),
@@ -591,8 +614,27 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
   if (phase === 'results') {
     const allItems = sectionsData.flatMap((s) => s.items);
     const totalCorrect = allItems.filter((q) => answers[q.quiz_id] === q.correct_answer).length;
+    const wrongCount = allItems.length - totalCorrect;
     const scaledScore = allItems.length > 0 ? Math.round((totalCorrect / allItems.length) * 250) : 0;
     const passed = scaledScore >= 200;
+
+    const sectionStats = sectionsData.map((sec) => {
+      const secCorrect = sec.items.filter((q) => answers[q.quiz_id] === q.correct_answer).length;
+      const pct = sec.items.length > 0 ? Math.round((secCorrect / sec.items.length) * 100) : 0;
+      const mappedCategory: TaskCategory =
+        sec.def.id === 'listening'
+          ? 'listening'
+          : sec.def.id === 'reading'
+            ? 'reading'
+            : 'grammar_vocab';
+      return { sec, secCorrect, pct, mappedCategory };
+    });
+
+    const weakest = [...sectionStats].sort((a, b) => a.pct - b.pct)[0];
+    const visibleReviewItems =
+      reviewFilter === 'wrong'
+        ? allItems.filter((q) => answers[q.quiz_id] !== q.correct_answer)
+        : allItems;
 
     return (
       <div className="space-y-5">
@@ -615,29 +657,48 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
             {totalCorrect}/{allItems.length} correct · {formatDuration(elapsedTotal)}
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-2">
-            {sectionsData.map((sec) => {
-              const secCorrect = sec.items.filter(
-                (q) => answers[q.quiz_id] === q.correct_answer,
-              ).length;
-              const pct = sec.items.length > 0 ? Math.round((secCorrect / sec.items.length) * 100) : 0;
+          {/* Weak-Category Horizontal Analytics Chart */}
+          <div className="mt-5 space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-left">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+              <span>Section Accuracy Analytics</span>
+              {weakest && weakest.pct < 80 && (
+                <span className="text-rose-600">Weakest: S{weakest.sec.def.number}</span>
+              )}
+            </div>
+            {sectionStats.map(({ sec, secCorrect, pct }) => {
+              const isWeak = weakest && sec.def.id === weakest.sec.def.id && pct < 80;
               return (
-                <div key={sec.def.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left">
-                  <div className="font-jp text-[11px] font-bold text-slate-800">
-                    S{sec.def.number}: {sec.def.jpTitle}
+                <div key={sec.def.id} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-jp font-bold text-slate-800">
+                      S{sec.def.number}: {sec.def.enTitle}
+                    </span>
+                    <span className="font-mono-num font-bold text-slate-700">
+                      {secCorrect}/{sec.items.length} ({pct}%)
+                    </span>
                   </div>
-                  <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                    {secCorrect}/{sec.items.length}
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
-                      style={{ width: `${pct}%` }}
-                      className={`h-full ${pct >= 80 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                      style={{ width: `${Math.max(pct > 0 ? 4 : 0, pct)}%` }}
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        pct >= 80 ? 'bg-emerald-500' : isWeak ? 'bg-rose-500' : 'bg-amber-500'
+                      }`}
                     />
                   </div>
                 </div>
               );
             })}
+
+            {weakest && weakest.pct < 100 && onPracticeCategory && (
+              <button
+                type="button"
+                onClick={() => onPracticeCategory(weakest.mappedCategory)}
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-800"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+                Practice Weakest Section ({weakest.sec.def.enTitle})
+              </button>
+            )}
           </div>
 
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
@@ -657,64 +718,114 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
         </div>
 
         <div className="space-y-2.5">
-          <h2 className="text-sm font-bold text-slate-900">
-            Answer Review (Japanese + Sinhala + English)
-          </h2>
-          {allItems.map((q, idx) => {
-            const chosenId = answers[q.quiz_id];
-            const chosenOpt = q.options.find((o) => o.id === chosenId);
-            const correctOpt = q.options.find((o) => o.id === q.correct_answer);
-            const ok = chosenId === q.correct_answer;
-            return (
-              <div key={q.quiz_id} className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
-                <div className="flex items-start justify-between gap-2.5">
-                  {(() => {
-                    const matched = findMatchedImage(q.question_japanese, '', q.question_sinhala);
-                    if (!matched) return null;
-                    return (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-0.5">
-                        <img
-                          src={getAuditedImageUrl(matched)}
-                          alt={matched.label_en}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-contain"
-                        />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900">
+              Answer Review ({visibleReviewItems.length})
+            </h2>
+            <div className="flex rounded-xl border border-slate-200 bg-white p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setReviewFilter('all')}
+                className={`rounded-lg px-2.5 py-1 transition ${
+                  reviewFilter === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                }`}
+              >
+                All ({allItems.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setReviewFilter('wrong')}
+                className={`rounded-lg px-2.5 py-1 transition ${
+                  reviewFilter === 'wrong' ? 'bg-rose-600 text-white' : 'text-slate-600'
+                }`}
+              >
+                Wrong Only ({wrongCount})
+              </button>
+            </div>
+          </div>
+
+          {visibleReviewItems.length === 0 ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-center text-xs font-semibold text-emerald-800">
+              Perfect score! No wrong answers to review.
+            </div>
+          ) : (
+            visibleReviewItems.map((q) => {
+              const idx = allItems.indexOf(q);
+              const chosenId = answers[q.quiz_id];
+              const chosenOpt = q.options.find((o) => o.id === chosenId);
+              const correctOpt = q.options.find((o) => o.id === q.correct_answer);
+              const ok = chosenId === q.correct_answer;
+              return (
+                <div key={q.quiz_id} className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                  <div className="flex items-start justify-between gap-2.5">
+                    {(() => {
+                      const matched = findMatchedImage(q.question_japanese, '', q.question_sinhala);
+                      if (!matched) return null;
+                      return (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-0.5">
+                          <img
+                            src={getAuditedImageUrl(matched)}
+                            alt={matched.label_en}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                      );
+                    })()}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="font-jp text-sm font-semibold leading-loose text-slate-900">
+                        <span className="font-mono-num mr-1.5 text-slate-400">#{idx + 1}</span>
+                        {renderJapaneseWithFurigana(q.question_japanese, true, q.question_furigana)}
                       </div>
-                    );
-                  })()}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="font-jp text-sm font-semibold leading-loose text-slate-900">
-                      <span className="font-mono-num mr-1.5 text-slate-400">#{idx + 1}</span>
-                      {renderJapaneseWithFurigana(q.question_japanese, true, q.question_furigana)}
+                      <p className="font-si text-xs text-emerald-800">{q.question_sinhala}</p>
+                      <p className="text-[11px] text-slate-500">EN: {getEnglishQuestionHint(q)}</p>
                     </div>
-                    <p className="font-si text-xs text-emerald-800">{q.question_sinhala}</p>
-                    <p className="text-[11px] text-slate-500">EN: {getEnglishQuestionHint(q)}</p>
+                    {ok ? (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                    ) : (
+                      <XCircle className="h-5 w-5 shrink-0 text-rose-600" />
+                    )}
                   </div>
-                  {ok ? (
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                  ) : (
-                    <XCircle className="h-5 w-5 shrink-0 text-rose-600" />
-                  )}
-                </div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-                  <span className={ok ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>
-                    Your answer: {chosenOpt ? chosenOpt.text : 'Skipped'}
-                  </span>
-                  {!ok && correctOpt && (
-                    <span className="font-semibold text-emerald-700">
-                      Correct: {correctOpt.text}
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                    <span className={ok ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>
+                      Your answer: {chosenOpt ? chosenOpt.text : 'Skipped'}
                     </span>
+                    {!ok && correctOpt && (
+                      <span className="font-semibold text-emerald-700">
+                        Correct: {correctOpt.text}
+                      </span>
+                    )}
+                  </div>
+                  {q.explanation_sinhala && (
+                    <p className="font-si mt-2 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-700">
+                      {q.explanation_sinhala}
+                    </p>
+                  )}
+                  {!ok && onOpenSensei && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const studiedText = [
+                          `Question (JP): ${q.question_japanese}`,
+                          q.question_sinhala ? `Question (SI): ${q.question_sinhala}` : '',
+                          `Student chose (WRONG): ${chosenOpt ? chosenOpt.text : 'Skipped'}`,
+                          `Correct answer: ${correctOpt ? correctOpt.text : q.correct_answer}`,
+                          q.explanation_sinhala ? `Explanation: ${q.explanation_sinhala}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join('\n');
+                        onOpenSensei(`${activePaper.title_en} · Q#${idx + 1}`, studiedText, 'coach');
+                      }}
+                      className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition active:scale-95 hover:bg-emerald-500"
+                    >
+                      <Sparkles className="h-3 w-3" /> Ask Sensei Why?
+                    </button>
                   )}
                 </div>
-                {q.explanation_sinhala && (
-                  <p className="font-si mt-2 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-700">
-                    {q.explanation_sinhala}
-                  </p>
-                )}
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </div>
     );
@@ -759,8 +870,10 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
             <div
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono-num text-sm font-bold ${
                 sectionTimeLeft < 60
-                  ? 'border-rose-500 bg-rose-500/20 text-rose-200'
-                  : 'border-slate-700 bg-slate-800 text-white'
+                  ? 'border-rose-500 bg-rose-500/25 text-rose-200 animate-pulse'
+                  : sectionTimeLeft < 120
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-700 bg-slate-800 text-white'
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
@@ -774,6 +887,24 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExa
             </button>
           </div>
         </div>
+
+        {/* Section Time Warning Banner (< 2 min amber / < 1 min rose) */}
+        {sectionTimeLeft < 120 && (
+          <div
+            className={`flex items-center gap-2 border-t px-3.5 py-2 text-[11px] font-bold ${
+              sectionTimeLeft < 60
+                ? 'border-rose-500/50 bg-rose-600/30 text-rose-100'
+                : 'border-amber-500/40 bg-amber-500/20 text-amber-100'
+            }`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {sectionTimeLeft < 60
+                ? `Less than 1 minute left in Section ${sectionIdx + 1}! (のこり1ぷん いか)`
+                : `2 minutes remaining in Section ${sectionIdx + 1} — review flagged questions.`}
+            </span>
+          </div>
+        )}
 
         {/* Inline CBT Section End Confirmation */}
         {confirmEndSection && (

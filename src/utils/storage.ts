@@ -45,3 +45,40 @@ export function clearProgress(): UserProgress {
   }
   return DEFAULT_PROGRESS;
 }
+
+export function exportProgressJson(progress: UserProgress): string {
+  return JSON.stringify(
+    {
+      app: 'MyJFT',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      progress,
+    },
+    null,
+    2,
+  );
+}
+
+export function parseImportedProgress(rawText: string): UserProgress | null {
+  try {
+    const parsed = JSON.parse(rawText) as { progress?: Partial<UserProgress> } & Partial<UserProgress>;
+    const src = parsed?.progress && typeof parsed.progress === 'object' ? parsed.progress : parsed;
+    if (!src || typeof src !== 'object') return null;
+    const hasKnownKey =
+      'answered' in src || 'learnedKanji' in src || 'kanaMastered' in src || 'mockExams' in src;
+    if (!hasKnownKey) return null;
+
+    const cleanProgress: UserProgress = {
+      answered: src.answered && typeof src.answered === 'object' ? src.answered : {},
+      learnedKanji: Array.isArray(src.learnedKanji) ? src.learnedKanji.map(String) : [],
+      reviewKanji: Array.isArray(src.reviewKanji) ? src.reviewKanji.map(String) : [],
+      kanaMastered: Array.isArray(src.kanaMastered) ? src.kanaMastered.map(String) : [],
+      vocabMastered: Array.isArray(src.vocabMastered) ? src.vocabMastered.map(String) : [],
+      mockExams: Array.isArray(src.mockExams) ? src.mockExams : [],
+    };
+    saveProgress(cleanProgress);
+    return cleanProgress;
+  } catch {
+    return null;
+  }
+}

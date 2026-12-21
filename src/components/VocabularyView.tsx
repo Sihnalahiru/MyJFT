@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Headphones,
+  Repeat,
   RotateCcw,
   Search,
   Sparkles,
@@ -43,9 +44,19 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
   const [page, setPage] = useState(0);
   const [cardIdx, setCardIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [lightboxWord, setLightboxWord] = useState<VocabRecord | null>(null);
+  const [lightboxWord, setLightboxWord] = useState<(VocabRecord & { matchedLabelEn?: string; matchedLabelJp?: string }) | null>(null);
   const [activeAudioUrl, setActiveAudioUrl] = useState<string | null>(null);
   const [activeAudioLabel, setActiveAudioLabel] = useState<string>('');
+  const [mp3Rate, setMp3Rate] = useState(1);
+  const [mp3Repeat, setMp3Repeat] = useState(false);
+  const inlineAudioRef = useRef<HTMLAudioElement | null>(null);
+  const hasJapaneseChars = (text?: string | null) => /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(text || '');
+
+  useEffect(() => {
+    if (inlineAudioRef.current) {
+      inlineAudioRef.current.playbackRate = mp3Rate;
+    }
+  }, [mp3Rate, activeAudioUrl]);
 
   const byBookCounts = useMemo(
     () => ({
@@ -217,7 +228,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
           </table>
         </div>
         <div className="border-t border-emerald-100 bg-emerald-50/40 px-3.5 py-2 text-[10px] leading-relaxed text-slate-600 font-si">
-          ඇප් එකේ ඇති සත්‍ය වචන <strong className="text-emerald-800">{vocabulary.length}</strong> කටම නිල Irodori චිත්‍ර (audited exact matches) හෝ තේරුමට ගැළපෙන visual badges සහ නිල MP3 ශ්‍රව්‍ය පට (220 MP3s) සම්බන්ධ කර ඇත.
+          ඇප් එකේ ඇති සත්‍ය වචන <strong className="text-emerald-800">{vocabulary.length}</strong> කට නිවැරදි තේරුමට ගැළපෙන Irodori චිත්‍ර (strictly audited exact matches) හෝ visual badges සහ නිල Irodori Word List MP3 ශ්‍රව්‍ය පට (220 MP3s · 53/54 lessons) සම්බන්ධ කර ඇත.
         </div>
       </div>
 
@@ -355,7 +366,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
             <Headphones className="h-4 w-4 text-emerald-600" />
-            Official MP3 Tracks ({bookAudioTracks.length})
+            Official Word List MP3s ({bookAudioTracks.length})
           </div>
           {activeAudioLabel && (
             <span className="truncate text-[11px] font-medium text-emerald-700">
@@ -363,27 +374,78 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
             </span>
           )}
         </div>
+        <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+          Each lesson MP3 plays the full official Irodori Word List track. Use <strong className="text-slate-700">Say</strong> on any word for individual Japanese pronunciation.
+        </p>
         {activeAudioUrl && (
-          <audio src={resolveMediaUrl(activeAudioUrl)} controls autoPlay className="mt-2.5 w-full" />
-        )}
-        <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
-          {bookAudioTracks.slice(0, 36).map((t) => (
-            <button
-              key={t.id}
-              onClick={() => {
-                setActiveAudioUrl(t.url);
-                setActiveAudioLabel(t.label);
+          <div className="mt-2.5 space-y-2">
+            <audio
+              ref={inlineAudioRef}
+              src={resolveMediaUrl(activeAudioUrl)}
+              loop={mp3Repeat}
+              controls
+              autoPlay
+              onPlay={() => {
+                if (inlineAudioRef.current) inlineAudioRef.current.playbackRate = mp3Rate;
               }}
-              className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap ${
-                activeAudioUrl === t.url
-                  ? 'border-emerald-500 bg-emerald-600 text-white'
-                  : 'border-slate-200 bg-slate-50 text-slate-600'
-              }`}
-            >
-              {t.label.replace('Word List ', '')}
-            </button>
-          ))}
-        </div>
+              className="w-full"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-1">
+                <span className="font-semibold text-slate-500">Speed:</span>
+                {[0.75, 1, 1.25].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setMp3Rate(r)}
+                    className={`rounded-md border px-2 py-0.5 font-bold transition ${
+                      mp3Rate === r
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-600'
+                    }`}
+                  >
+                    {r === 1 ? '1.0x' : `${r}x`}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setMp3Repeat((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold transition ${
+                  mp3Repeat
+                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                <Repeat className="h-3 w-3" /> Repeat {mp3Repeat ? 'On' : 'Off'}
+              </button>
+            </div>
+          </div>
+        )}
+        {bookAudioTracks.length === 0 ? (
+          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+            No official Word List MP3 is included in the repository for this lesson. Use <strong>Say</strong> for Japanese pronunciation.
+          </div>
+        ) : (
+          <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
+            {bookAudioTracks.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setActiveAudioUrl(t.url);
+                  setActiveAudioLabel(t.label);
+                }}
+                className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap ${
+                  activeAudioUrl === t.url
+                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                {t.label.replace('Word List ', '')}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Content */}
@@ -470,13 +532,15 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
             </button>
 
             <div className="flex gap-2">
-              <button
-                onClick={() => speakJapanese(currentCard.furigana || currentCard.jp, 0.85)}
-                className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-700"
-                title="Speak word"
-              >
-                <Volume2 className="h-4 w-4" />
-              </button>
+              {hasJapaneseChars(currentCard.furigana || currentCard.jp) && (
+                <button
+                  onClick={() => speakJapanese(currentCard.furigana || currentCard.jp, 0.85)}
+                  className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-700"
+                  title="Pronounce word"
+                >
+                  <Volume2 className="h-4 w-4" />
+                </button>
+              )}
               <button
                 onClick={() => onToggleMastered(currentCard.id)}
                 className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold ${
@@ -547,7 +611,14 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
                         return (
                           <button
                             type="button"
-                            onClick={() => setLightboxWord({ ...w, image_url: url })}
+                            onClick={() =>
+                              setLightboxWord({
+                                ...w,
+                                image_url: url,
+                                matchedLabelEn: matched.label_en,
+                                matchedLabelJp: matched.label_jp,
+                              })
+                            }
                             className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-1 transition hover:border-emerald-500"
                             title={`Audited visual: ${matched.label_en}`}
                           >
@@ -608,21 +679,25 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
                       <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] text-slate-500">{w.en}</span>
                         <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => speakJapanese(w.jp, 0.85)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-700"
-                          >
-                            <Volume2 className="h-3 w-3" /> Say
-                          </button>
+                          {hasJapaneseChars(w.furigana || w.jp) && (
+                            <button
+                              onClick={() => speakJapanese(w.furigana || w.jp, 0.85)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-700"
+                              title="Pronounce this exact word"
+                            >
+                              <Volume2 className="h-3 w-3" /> Say
+                            </button>
+                          )}
                           {w.audio_url && (
                             <button
                               onClick={() => {
                                 setActiveAudioUrl(w.audio_url);
-                                setActiveAudioLabel(w.audio_label || `L${w.lesson} Audio`);
+                                setActiveAudioLabel(w.audio_label || `L${w.lesson} Word List Audio`);
                               }}
                               className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-800"
+                              title={`Play official Lesson ${w.lesson} Word List MP3`}
                             >
-                              <Headphones className="h-3 w-3" /> MP3
+                              <Headphones className="h-3 w-3" /> L{w.lesson} MP3
                             </button>
                           )}
                         </div>
@@ -659,7 +734,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
             </div>
             <img
               src={lightboxWord.image_url}
-              alt={lightboxWord.jp}
+              alt={lightboxWord.matchedLabelEn || lightboxWord.jp}
               referrerPolicy="no-referrer"
               className="mt-3 max-h-[55vh] w-full rounded-2xl border border-slate-100 bg-slate-50 object-contain p-2"
             />
@@ -667,6 +742,11 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
               {lightboxWord.si}
             </div>
             <div className="text-center text-xs text-slate-500">{lightboxWord.en}</div>
+            {lightboxWord.matchedLabelEn && (
+              <div className="mt-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-1.5 text-center text-[10px] font-semibold text-emerald-800">
+                Audited visual: {lightboxWord.matchedLabelJp} · {lightboxWord.matchedLabelEn}
+              </div>
+            )}
           </div>
         </div>
       )}

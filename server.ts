@@ -359,6 +359,32 @@ function loadVocabulary(
   }
 
   // 3. Real JP + Sinhala expressions & words extracted from all 617 official Irodori quizzes (all 54 lessons)
+  const HAS_JP = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/;
+  const HAS_KOREAN = /[\uAC00-\uD7AF\u1100-\u11FF]/;
+  const NON_JP_FIXES: Record<string, { jp: string; furigana: string; romaji: string; en: string; si: string }> = {
+    'අඩ මිලකට': { jp: '半額', furigana: 'はんがく', romaji: 'hangaku', en: '50% Off / Half Price', si: 'අඩ මිලකට' },
+    'නොමිලේ': { jp: '無料', furigana: 'むりょう', romaji: 'muryou', en: 'Free of charge', si: 'නොමිලේ' },
+    'යෙන් 10ක් අඩුයි': { jp: '10円引き', furigana: 'じゅうえんびき', romaji: 'juu-en biki', en: '10 Yen Off', si: 'යෙන් 10ක් අඩුයි' },
+    'හදිසි පිටවීම': { jp: '非常口', furigana: 'ひじょうぐち', romaji: 'hijouguchi', en: 'Emergency Exit', si: 'හදිසි පිටවීම' },
+    'විදුලි සෝපානය': { jp: 'エレベーター', furigana: 'えれべーたー', romaji: 'erebeetaa', en: 'Elevator', si: 'විදුලි සෝපානය' },
+    'පඩිපෙළ': { jp: '階段', furigana: 'かいだん', romaji: 'kaidan', en: 'Stairs', si: 'පඩිපෙළ' },
+    'වැසිකිළිය': { jp: 'トイレ', furigana: 'といれ', romaji: 'toire', en: 'Restroom / Toilet', si: 'වැසිකිළිය' },
+    'පිටවීමේ දොර': { jp: '出口', furigana: 'でぐち', romaji: 'deguchi', en: 'Exit', si: 'පිටවීමේ දොර' },
+    'දුම්රියපළ': { jp: '駅', furigana: 'えき', romaji: 'eki', en: 'Station', si: 'දුම්රියපළ' },
+    'ඌරු මස්': { jp: '豚肉', furigana: 'ぶたにく', romaji: 'butaniku', en: 'Pork', si: 'ඌරු මස්' },
+    'හරක් මස්': { jp: '牛肉', furigana: 'ぎゅうにく', romaji: 'gyuuniku', en: 'Beef', si: 'හරක් මස්' },
+    'කුකුළු මස්': { jp: '鶏肉', furigana: 'とりにく', romaji: 'toriniku', en: 'Chicken', si: 'කුකුළු මස්' },
+    'යන එන දෙපැත්තටම': { jp: '往復', furigana: 'おうふく', romaji: 'oufuku', en: 'Round trip', si: 'යන එන දෙපැත්තටම' },
+    'එක් පැත්තකට පමණක්': { jp: '片道', furigana: 'かたみち', romaji: 'katamichi', en: 'One-way', si: 'එක් පැත්තකට පමණක්' },
+    'මාසික ප්‍රවේශපත්‍රය': { jp: '定期券', furigana: 'ていきけん', romaji: 'teikiken', en: 'Season pass', si: 'මාසික ප්‍රවේශපත්‍රය' },
+    'Address': { jp: '住所', furigana: 'じゅうしょ', romaji: 'juusho', en: 'Address', si: 'ලිපිනය' },
+    'Name': { jp: '名前', furigana: 'なまえ', romaji: 'namae', en: 'Name', si: 'නම' },
+    'Phone Number': { jp: '電話番号', furigana: 'でんわばんごう', romaji: 'denwa bangou', en: 'Phone Number', si: 'දුරකථන අංකය' },
+    'ඇතුළුවීම තහනම්': { jp: '立入禁止', furigana: 'たちいりきんし', romaji: 'tachiiri kinshi', en: 'Do not enter', si: 'ඇතුළුවීම තහනම්' },
+    'කරුණාකර වාඩි වන්න': { jp: 'どうぞお座りください', furigana: 'どうぞおすわりください', romaji: 'douzo osuwari kudasai', en: 'Please sit down', si: 'කරුණාකර වාඩි වන්න' },
+    'කෑම ගැනීම තහනම්ය': { jp: '飲食禁止', furigana: 'いんしょくきんし', romaji: 'inshoku kinshi', en: 'No eating or drinking', si: 'කෑම ගැනීම තහනම්ය' },
+  };
+
   for (const q of quizzes) {
     const topicLabel = q.can_do_title_sinhala
       ? q.can_do_title_sinhala.slice(0, 34) + (q.can_do_title_sinhala.length > 34 ? '…' : '')
@@ -366,9 +392,30 @@ function loadVocabulary(
     for (const opt of q.options) {
       const m = String(opt.text || '').match(/^([^(]+)\(([^)]+)\)\s*$/);
       if (!m) continue;
-      const jp = m[1].trim();
-      const si = m[2].trim();
-      if (!jp || !si || jp.length > 28 || seen.has(jp)) continue;
+      let jp = m[1].trim();
+      let si = m[2].trim();
+      let furigana = '';
+      let romaji = '';
+      let en =
+        q.task_category === 'listening'
+          ? 'Listening Expression'
+          : q.task_category === 'reading'
+            ? 'Reading Expression'
+            : 'Lesson Expression';
+
+      if (!jp || !si || HAS_KOREAN.test(jp) || HAS_KOREAN.test(si)) continue;
+
+      if (!HAS_JP.test(jp)) {
+        const fixed = NON_JP_FIXES[jp];
+        if (!fixed) continue;
+        jp = fixed.jp;
+        furigana = fixed.furigana;
+        romaji = fixed.romaji;
+        en = fixed.en;
+        si = fixed.si;
+      }
+
+      if (jp.length > 28 || seen.has(jp)) continue;
       seen.add(jp);
       const audio = pickVocabAudio(vocabAudioByBook, q.book_id, q.lesson);
       records.push({
@@ -377,9 +424,9 @@ function loadVocabulary(
         lesson: Math.max(1, Math.min(18, q.lesson || 1)),
         topic: topicLabel,
         jp,
-        furigana: '',
-        romaji: '',
-        en: q.task_category === 'listening' ? 'Listening Expression' : q.task_category === 'reading' ? 'Reading Expression' : 'Lesson Expression',
+        furigana,
+        romaji,
+        en,
         si,
         source: 'quiz',
         image_url: null,
@@ -502,34 +549,86 @@ app.post('/api/sensei-review', async (req, res) => {
   try {
     const section = typeof req.body?.section === 'string' ? req.body.section.slice(0, 80) : 'Japanese Study';
     const topic = typeof req.body?.topic === 'string' ? req.body.topic.slice(0, 160) : '';
-    const studiedText = typeof req.body?.studiedText === 'string' ? req.body.studiedText.slice(0, 1800) : '';
-    const userQuestion = typeof req.body?.userQuestion === 'string' ? req.body.userQuestion.slice(0, 500) : '';
+    const studiedText = typeof req.body?.studiedText === 'string' ? req.body.studiedText.slice(0, 2200) : '';
+    const userQuestion = typeof req.body?.userQuestion === 'string' ? req.body.userQuestion.slice(0, 600) : '';
+    const mode = req.body?.mode === 'roleplay' ? 'roleplay' : req.body?.mode === 'coach' ? 'coach' : 'review';
+    const scenario = typeof req.body?.scenario === 'string' ? req.body.scenario.slice(0, 60) : '';
+    const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+    const historyLines = rawHistory
+      .slice(-8)
+      .filter((h: unknown): h is { q?: string; a?: string } => Boolean(h && typeof h === 'object'))
+      .map((h: { q?: string; a?: string }) => {
+        const qPart = typeof h.q === 'string' ? `Student: ${h.q.slice(0, 300)}` : '';
+        const aPart = typeof h.a === 'string' ? `Sensei: ${h.a.slice(0, 450)}` : '';
+        return [qPart, aPart].filter(Boolean).join('\n');
+      })
+      .filter(Boolean)
+      .join('\n\n');
 
     if (!section.trim()) {
       res.status(400).json({ error: 'Section name is required.' });
       return;
     }
 
-    const prompt = userQuestion
-      ? `The student is studying "${section}"${topic ? ` (${topic})` : ''}.\nContext:\n${studiedText || 'General JFT-Basic / Irodori study.'}\n\nStudent question: ${userQuestion}\n\nRespond warmly as "AI Sensei (せんせい)" in clear Sinhala + Japanese (with simple hiragana reading/romaji) + brief English key words.`
-      : `The student just finished studying a part of "${section}"${topic ? ` — Topic: ${topic}` : ''}.\nContent studied:\n${studiedText || 'Core JFT-Basic / Irodori lesson concepts.'}\n\nGive a crisp, encouraging popup review in Sinhala + Japanese (with simple hiragana/romaji) + brief English gloss covering:\n1. Encouraging Sensei greeting & 1-line summary (සාරාංශය)\n2. 3 key takeaways / memory tips (වැදගත් කරුණු 3ක්)\n3. 1 common JFT-Basic mistake to avoid (නොකළ යුතු වැරැද්ද)\n4. 2 quick mini-check questions in Japanese + Sinhala (with answers marked clearly at the bottom as "පිළිතුරු:").`;
+    const quizFormatInstruction = `\n\nAt the very end, include ONE interactive multiple-choice quiz inside exact markers:\n[[MINI_QUIZ]]{"question":"short JP+SI question","options":["A. ...","B. ...","C. ..."],"answerIndex":0,"explanation":"brief Sinhala explanation"}[[/MINI_QUIZ]]`;
+
+    let systemInstruction =
+      'You are a friendly, expert Japanese Sensei helping Sri Lankan students prepare for the JFT-Basic (Irodori A1–A2) exam. Write concisely for a mobile popup card using clean plain text sections (no giant markdown tables). Always include natural Japanese with easy readings, accurate Sinhala explanations, and helpful short English terms.';
+
+    let prompt = '';
+    if (mode === 'roleplay') {
+      systemInstruction =
+        'You are a warm Japanese roleplay partner (A1–A2 Irodori level) helping a Sri Lankan JFT-Basic student practice real conversations. Reply briefly in this exact style:\nJP: <natural short A1-A2 Japanese line>\nReading: <hiragana / romaji>\nSI: <Sinhala meaning>\nTip: <1 short helpful Sinhala hint or suggested next reply the student can try>';
+      prompt = `Roleplay scenario: ${scenario || topic || 'Daily life in Japan'}.\n${historyLines ? `Conversation so far:\n${historyLines}\n\n` : ''}Student says: ${userQuestion || 'Start the conversation warmly in character.'}`;
+    } else if (mode === 'coach' && !userQuestion) {
+      prompt = `The Sri Lankan student got a JFT-Basic practice question WRONG.\nContext:\n${studiedText}\n\nAct as a caring AI Sensei Coach:\n1. Gently explain in clear Sinhala WHY the student's chosen answer was wrong vs WHY the correct answer is right.\n2. Highlight the key Japanese grammar/vocab pattern with hiragana + romaji.\n3. Give 1 short memory tip so they never miss it in the real CBT exam.${quizFormatInstruction}`;
+    } else if (userQuestion) {
+      prompt = `The student is studying "${section}"${topic ? ` (${topic})` : ''}.\nContext:\n${studiedText || 'General JFT-Basic / Irodori study.'}\n${historyLines ? `\nPrevious conversation:\n${historyLines}\n` : ''}\nStudent question: ${userQuestion}\n\nRespond warmly as "AI Sensei (せんせい)" using conversation memory when relevant, in clear Sinhala + Japanese (with simple hiragana reading/romaji) + brief English key words.${/quiz|ප්‍රශ්න/i.test(userQuestion) ? quizFormatInstruction : ''}`;
+    } else {
+      prompt = `The student just finished studying a part of "${section}"${topic ? ` — Topic: ${topic}` : ''}.\nContent studied:\n${studiedText || 'Core JFT-Basic / Irodori lesson concepts.'}\n\nGive a crisp, encouraging popup review in Sinhala + Japanese (with simple hiragana/romaji) + brief English gloss covering:\n1. Encouraging Sensei greeting & 1-line summary (සාරාංශය)\n2. 3 key takeaways / memory tips (වැදගත් කරුණු 3ක්)\n3. 1 common JFT-Basic mistake to avoid (නොකළ යුතු වැරැද්ද)${quizFormatInstruction}`;
+    }
 
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
-      system_instruction:
-        'You are a friendly, expert Japanese Sensei helping Sri Lankan students prepare for the JFT-Basic (Irodori A1–A2) exam. Write concisely for a mobile popup card using clean plain text sections (no giant markdown tables). Always include natural Japanese with easy readings, accurate Sinhala explanations, and helpful short English terms.',
+      system_instruction: systemInstruction,
       input: prompt,
       generation_config: { thinking_level: 'low' },
       store: false,
     });
 
-    const text = interaction.output_text?.trim();
-    if (!text) {
+    const rawText = interaction.output_text?.trim();
+    if (!rawText) {
       res.status(502).json({ error: 'AI Sensei did not return a response. Please try again.' });
       return;
     }
 
-    res.json({ review: text });
+    let review = rawText;
+    let miniQuiz: { question: string; options: string[]; answerIndex: number; explanation: string } | null = null;
+    const quizMatch = rawText.match(/\[\[MINI_QUIZ\]\]\s*([\s\S]*?)\s*\[\[\/MINI_QUIZ\]\]/);
+    if (quizMatch) {
+      review = rawText.replace(quizMatch[0], '').trim();
+      try {
+        const parsed = JSON.parse(quizMatch[1]);
+        if (
+          parsed &&
+          typeof parsed.question === 'string' &&
+          Array.isArray(parsed.options) &&
+          parsed.options.length >= 2 &&
+          typeof parsed.answerIndex === 'number'
+        ) {
+          miniQuiz = {
+            question: parsed.question,
+            options: parsed.options.slice(0, 4).map(String),
+            answerIndex: Math.max(0, Math.min(parsed.options.length - 1, parsed.answerIndex)),
+            explanation: typeof parsed.explanation === 'string' ? parsed.explanation : '',
+          };
+        }
+      } catch {
+        miniQuiz = null;
+      }
+    }
+
+    res.json({ review, miniQuiz });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Unable to reach AI Sensei.';
     console.error('AI Sensei error:', err);
