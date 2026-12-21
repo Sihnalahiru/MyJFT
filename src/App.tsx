@@ -452,8 +452,14 @@ export default function App() {
         return 'Browser blocked the Google sign-in popup. Trying redirect sign-in instead…';
       case 'auth/too-many-requests':
         return 'Too many sign-in attempts. Wait a few minutes and try again.';
+      case 'auth/internal-error':
+        return 'Google sign-in hit an internal error (ඇතුළත දෝෂයක්). Trying redirect sign-in instead…';
+      case 'auth/web-storage-unsupported':
+        return 'This browser is blocking storage needed for Google sign-in (browser එක storage block කරනවා). Turn off Private Browsing / allow cookies for this site, then try again.';
+      case 'auth/account-exists-with-different-credential':
+        return 'This email already has an account with a different sign-in method. Use the original method for this email.';
       default:
-        return 'Google sign-in failed. Please try again.';
+        return `Google sign-in failed${code ? ` (${code})` : ''}. Please try again — if it keeps failing, screenshot this message and send it for help.`;
     }
   };
 
@@ -513,7 +519,11 @@ export default function App() {
       if (code === 'auth/cancelled-popup-request') {
         return;
       }
-      if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user') {
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/internal-error'
+      ) {
         // Popup route failed in this browser — fall back to a full-page redirect.
         try {
           setSyncError(authErrorMessage('auth/popup-blocked'));
