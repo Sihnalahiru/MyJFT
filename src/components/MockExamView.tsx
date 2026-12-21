@@ -19,6 +19,9 @@ import { formatDuration } from '../utils/format';
 import { AudioPlayerWidget } from './AudioPlayerWidget';
 import { ReadingDocumentCard } from './ReadingDocumentCard';
 import { stopSpeaking } from '../utils/speech';
+import { CONVERSATION_QUESTIONS } from '../data/conversation';
+import { estimateScaledScore, bandLabel, mockEncouragementSi } from '../utils/mockScore';
+import { ConfettiBurst } from './ConfettiBurst';
 import { findMatchedImage, getAuditedImageUrl } from '../data/imageCatalog';
 import mockExamBanner from '../assets/images/mock_exam_banner_1797848212678.jpg';
 import {
@@ -37,6 +40,8 @@ interface MockExamViewProps {
     total: number;
     durationSec: number;
     books: BookId[];
+    scaledScore?: number;
+    sectionPct?: number[];
   }) => void;
   onAnswer?: (quizId: string, selected: string, correct: boolean) => void;
   onOpenSensei?: (topic: string, studiedText: string, mode?: 'review' | 'coach') => void;
@@ -58,8 +63,8 @@ export const OFFICIAL_SECTIONS: ExamSectionDef[] = [
     number: 1,
     jpTitle: 'もじ と ごい',
     enTitle: 'Script and Vocabulary',
-    minutes: 12,
-    targetCount: 12,
+    minutes: 13,
+    targetCount: 13,
   },
   {
     id: 'conv_expr',
@@ -75,15 +80,15 @@ export const OFFICIAL_SECTIONS: ExamSectionDef[] = [
     jpTitle: 'ちょうかい',
     enTitle: 'Listening Comprehension',
     minutes: 20,
-    targetCount: 14,
+    targetCount: 12,
   },
   {
     id: 'reading',
     number: 4,
     jpTitle: 'どっかい',
     enTitle: 'Reading Comprehension',
-    minutes: 15,
-    targetCount: 12,
+    minutes: 14,
+    targetCount: 13,
   },
 ];
 
@@ -310,7 +315,8 @@ function pickUniqueFromPool(
 /**
  * Builds 16 full, balanced 50-question JFT-Basic CBT papers (Paper 01 – Paper 16).
  * Every paper contains exact official sections:
- * 12 Script & Vocab + 12 Conversation & Expression + 14 Listening + 12 Reading = 50 Qs (60 min),
+ * 13 Script & Vocab + 12 Conversation & Expression + 12 Listening + 13 Reading = 50 Qs,
+one shared 60-minute clock (no per-section timer, cannot return to a finished section),
  * combining all 617 Irodori practice questions + 197 exam bank questions + 24 latest JFT-Basic questions.
  */
 export function buildBalancedMockPapers(quizzes: NormalizedQuiz[]): BuiltExamPaper[] {
@@ -337,9 +343,48 @@ export function buildBalancedMockPapers(quizzes: NormalizedQuiz[]): BuiltExamPap
     rotateOptionsDeterministically(q, i + 2),
   );
 
+  const conversationPool: NormalizedQuiz[] = CONVERSATION_QUESTIONS.map((cq) => ({
+    quiz_id: cq.id,
+    book_id: 'elem1' as const,
+    book_label: 'Conversation & Expression',
+    lesson: 1,
+    can_do_id: cq.category,
+    can_do_title_sinhala: cq.situationSi,
+    task_category: 'grammar_vocab' as const,
+    question_type: 'multiple_choice' as const,
+    has_audio: false,
+    audio_track: null,
+    has_image: false,
+    image_file: null,
+    image_alt: null,
+    question_japanese: cq.dialogueJp,
+    question_furigana: null,
+    question_sinhala: cq.situationSi,
+    options: cq.options.map((text, oi) => ({ id: String(oi + 1), text })),
+    correct_answer: String(cq.correctIndex + 1),
+    audio_script_japanese: cq.correctLineJp,
+    audio_script_sinhala: null,
+    explanation_sinhala: cq.explanationSi,
+  }));
+
   const pools: Record<ExamSectionDef['id'], NormalizedQuiz[]> = {
     script_vocab: interleaveByStride([...svIrodori, ...bankBuckets.script_vocab, ...latestSv], 7),
-    conv_expr: interleaveByStride([...ceIrodori, ...bankBuckets.conv_expr, ...latestCe], 11),
+    // Conversation situation questions woven through section 2 so every
+    // paper contains several (not just whichever the stride lands on).
+    conv_expr: (() => {
+      const others = interleaveByStride(
+        [...ceIrodori, ...bankBuckets.conv_expr, ...latestCe],
+        11,
+      );
+      const woven: NormalizedQuiz[] = [];
+      const maxLen = Math.max(conversationPool.length, others.length);
+      for (let i = 0; i < maxLen; i++) {
+        if (conversationPool[i]) woven.push(conversationPool[i]);
+        if (others[i]) woven.push(others[i]);
+        if (others[i + maxLen]) woven.push(others[i + maxLen]);
+      }
+      return woven;
+    })(),
     listening: interleaveByStride([...lsQuizzes, ...bankBuckets.listening, ...latestLs], 13),
     reading: interleaveByStride([...rdQuizzes, ...bankBuckets.reading, ...latestRd], 5),
   };
@@ -351,7 +396,11 @@ export function buildBalancedMockPapers(quizzes: NormalizedQuiz[]): BuiltExamPap
     const usedIds = new Set<string>();
     const sections = OFFICIAL_SECTIONS.map((def) => {
       const pool = pools[def.id];
-      const items = pickUniqueFromPool(pool, i * def.targetCount, def.targetCount, usedIds);
+      // Section 2 wraps within the conversation-woven head of the pool so
+      // every paper keeps its conversation questions.
+      const offset =
+        def.id === 'conv_expr' ? (i * def.targetCount) % 96 : i * def.targetCount;
+      const items = pickUniqueFromPool(pool, offset, def.targetCount, usedIds);
       return { def, items };
     });
     const totalQs = sections.reduce((sum, s) => sum + s.items.length, 0);
@@ -405,7 +454,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
   const [questionIdx, setQuestionIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
-  const [sectionTimeLeft, setSectionTimeLeft] = useState(0);
+  const [totalTimeLeft, setTotalTimeLeft] = useState(3600);
   const [elapsedTotal, setElapsedTotal] = useState(0);
   const [confirmEndSection, setConfirmEndSection] = useState(false);
 
@@ -413,20 +462,17 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     if (phase !== 'running') return;
     const timer = window.setInterval(() => {
       setElapsedTotal((e) => e + 1);
-      setSectionTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+      setTotalTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== 'running' || sectionTimeLeft !== 0 || sectionsData.length === 0) return;
-    if (sectionIdx < sectionsData.length - 1) {
-      advanceSection();
-    } else {
-      finalizeExam();
-    }
+    if (phase !== 'running' || totalTimeLeft !== 0 || sectionsData.length === 0) return;
+    // Shared 60-minute clock expired — auto-submit the whole exam.
+    finalizeExam();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sectionTimeLeft, phase]);
+  }, [totalTimeLeft, phase]);
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -440,7 +486,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     setFlagged({});
     setElapsedTotal(0);
     setConfirmEndSection(false);
-    setSectionTimeLeft(paperChoice.sections[0].def.minutes * 60);
+    setTotalTimeLeft(3600);
     setPhase('running');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -455,7 +501,6 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     }
     setSectionIdx(nextIdx);
     setQuestionIdx(0);
-    setSectionTimeLeft(sectionsData[nextIdx].def.minutes * 60);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -466,12 +511,11 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     const allItems = sectionsData.flatMap((s) => s.items);
     const score = allItems.filter((q) => answers[q.quiz_id] === q.correct_answer).length;
     if (onAnswer) {
+      // Record every answered question so wrong ones enter SRS review.
       for (const q of allItems) {
-        if (!q.quiz_id.startsWith('bank_') && !q.quiz_id.startsWith('jft_latest_')) {
-          const picked = answers[q.quiz_id];
-          if (picked) {
-            onAnswer(q.quiz_id, picked, picked === q.correct_answer);
-          }
+        const picked = answers[q.quiz_id];
+        if (picked) {
+          onAnswer(q.quiz_id, picked, picked === q.correct_answer);
         }
       }
     }
@@ -482,6 +526,16 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
       total: allItems.length,
       durationSec: elapsedTotal,
       books: ['starter', 'elem1', 'elem2'],
+      scaledScore: estimateScaledScore(score, allItems.length),
+      sectionPct: sectionsData.map((sec) =>
+        sec.items.length > 0
+          ? Math.round(
+              (sec.items.filter((q) => answers[q.quiz_id] === q.correct_answer).length /
+                sec.items.length) *
+                100,
+            )
+          : 0,
+      ),
     });
     setPhase('results');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -615,7 +669,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     const allItems = sectionsData.flatMap((s) => s.items);
     const totalCorrect = allItems.filter((q) => answers[q.quiz_id] === q.correct_answer).length;
     const wrongCount = allItems.length - totalCorrect;
-    const scaledScore = allItems.length > 0 ? Math.round((totalCorrect / allItems.length) * 250) : 0;
+    const scaledScore = estimateScaledScore(totalCorrect, allItems.length);
     const passed = scaledScore >= 200;
 
     const sectionStats = sectionsData.map((sec) => {
@@ -638,12 +692,13 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
 
     return (
       <div className="space-y-5">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 text-center">
+          {passed && <ConfettiBurst pieces={44} />}
           <Trophy
             className={`mx-auto h-11 w-11 ${passed ? 'text-emerald-600' : 'text-amber-500'}`}
           />
           <div className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {activePaper.title_en} · Pass Mark: 200 / 250
+            {activePaper.title_en} · Estimated score · Pass: 200 / 250
           </div>
           <h1 className="font-mono-num mt-1 text-4xl font-bold text-slate-900">
             {scaledScore} <span className="text-xl text-slate-400">/ 250</span>
@@ -651,7 +706,13 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
           <div
             className={`mt-1.5 text-sm font-bold ${passed ? 'text-emerald-700' : 'text-amber-700'}`}
           >
-            {passed ? 'PASS — A2 Standard Achieved (ごうかく)' : 'NOT PASSED — Keep Practicing'}
+            {bandLabel(scaledScore)}
+          </div>
+          <div className="font-si mt-1 text-[13px] font-semibold text-slate-600">
+            {mockEncouragementSi(scaledScore)}
+          </div>
+          <div className="mt-1 text-[10px] text-slate-400">
+            Bands: 200–250 A2.2 (pass) · 175–199 A2.1 · 145–174 A1 · estimate only
           </div>
           <div className="mt-0.5 text-xs text-slate-500">
             {totalCorrect}/{allItems.length} correct · {formatDuration(elapsedTotal)}
@@ -869,15 +930,15 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
           <div className="flex items-center gap-2">
             <div
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono-num text-sm font-bold ${
-                sectionTimeLeft < 60
+                totalTimeLeft < 60
                   ? 'border-rose-500 bg-rose-500/25 text-rose-200 animate-pulse'
-                  : sectionTimeLeft < 120
+                  : totalTimeLeft < 120
                     ? 'border-amber-400 bg-amber-500/20 text-amber-200'
                     : 'border-slate-700 bg-slate-800 text-white'
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
-              {formatDuration(sectionTimeLeft)}
+              {formatDuration(totalTimeLeft)}
             </div>
             <button
               onClick={() => setConfirmEndSection(true)}
@@ -889,19 +950,19 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
         </div>
 
         {/* Section Time Warning Banner (< 2 min amber / < 1 min rose) */}
-        {sectionTimeLeft < 120 && (
+        {totalTimeLeft < 120 && (
           <div
             className={`flex items-center gap-2 border-t px-3.5 py-2 text-[11px] font-bold ${
-              sectionTimeLeft < 60
+              totalTimeLeft < 60
                 ? 'border-rose-500/50 bg-rose-600/30 text-rose-100'
                 : 'border-amber-500/40 bg-amber-500/20 text-amber-100'
             }`}
           >
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span>
-              {sectionTimeLeft < 60
-                ? `Less than 1 minute left in Section ${sectionIdx + 1}! (のこり1ぷん いか)`
-                : `2 minutes remaining in Section ${sectionIdx + 1} — review flagged questions.`}
+              {totalTimeLeft < 60
+                ? 'Less than 1 minute left in the exam! (のこり1ぷん いか)'
+                : '2 minutes remaining — review flagged questions.'}
             </span>
           </div>
         )}

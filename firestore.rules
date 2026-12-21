@@ -76,6 +76,8 @@ service cloud.firestore {
           'kanaMastered',
           'vocabMastered',
           'mockExams',
+          'srsItems',
+          'dailySync',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -90,6 +92,23 @@ service cloud.firestore {
         data.mockExams is list &&
         data.mockExams.size() <= 25 &&
         (data.mockExams.size() == 0 || data.mockExams[0] is map) &&
+        // Optional spaced-repetition schedule: bounded list of small maps
+        // ({id, due, stage, updatedAt}); item shape is sanitized client-side.
+        (!('srsItems' in data) || (
+          data.srsItems is list &&
+          data.srsItems.size() <= 600 &&
+          (data.srsItems.size() == 0 || data.srsItems[0] is map)
+        )) &&
+        // Optional daily-target sync copy: {planStart, days{date:{counts,
+        // counted}}}; bounded to ~40 day entries, sanitized client-side.
+        (!('dailySync' in data) || (
+          data.dailySync is map &&
+          data.dailySync.keys().hasOnly(['planStart', 'days']) &&
+          data.dailySync.planStart is string &&
+          data.dailySync.planStart.size() <= 10 &&
+          data.dailySync.days is map &&
+          data.dailySync.days.size() <= 40
+        )) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp
       );
@@ -148,6 +167,8 @@ service cloud.firestore {
           'kanaMastered',
           'vocabMastered',
           'mockExams',
+          'srsItems',
+          'dailySync',
           'updatedAt'
         ])
       );

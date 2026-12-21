@@ -252,3 +252,92 @@ export function planDayKey(state: DailyTargetState, day: number): string {
   d.setDate(d.getDate() + (day - 1));
   return dateKey(d);
 }
+
+// ---------- Cloud sync bridge ----------
+// The daily state is mirrored into UserProgress.dailySync so it can sync
+// through Firestore (once the published rules whitelist the field). Only
+// the most recent ~40 days are kept in the synced copy to bound payload.
+
+import type { DailySyncState } from '../types';
+
+export const DAILY_SYNC_MAX_DAYS = 40;
+export const DAILY_SYNC_COUNTED_MAX = 300;
+
+export function dailyToSync(state: DailyTargetState): DailySyncState {
+  const keys = Object.keys(state.days).sort().slice(-DAILY_SYNC_MAX_DAYS);
+  const days: DailySyncState['days'] = {};
+  for (const k of keys) {
+    const day = state.days[k];
+    days[k] = {
+      counts: { ...day.counts },
+      counted: day.counted.slice(-DAILY_SYNC_COUNTED_MAX),
+    };
+  }
+  return { planStart: state.planStart, days };
+}
+
+export function sanitizeDailySync(raw: unknown): DailySyncState | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Partial<DailySyncState>;
+  const planStart =
+    typeof r.planStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.planStart)
+      ? r.planStart
+      : todayKey();
+  const days: DailySyncState['days'] = {};
+  if (r.days && typeof r.days === 'object') {
+    for (const k of Object.keys(r.days).sort().slice(-DAILY_SYNC_MAX_DAYS)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+      const day = sanitizeDay(r.days[k]);
+      days[k] = {
+        counts: { ...day.counts },
+        counted: day.counted.slice(-DAILY_SYNC_COUNTED_MAX),
+      };
+    }
+  }
+  return { planStart, days };
+}
+
+/**
+ * Merge local daily state with a synced copy: per day/section take the max
+ * count, union the counted keys, and keep the earliest plan start so the
+ * 30-day plan day never jumps backwards.
+ */
+export function mergeDailyWithSync(
+  local: DailyTargetState,
+  sync: DailySyncState | undefined,
+): DailyTargetState {
+  const clean = sanitizeDailySync(sync);
+  if (!clean) return local;
+  const days: Record<string, DailyDayState> = { ...local.days };
+  for (const [k, remoteDay] of Object.entries(clean.days)) {
+    const localDay = days[k] ?? { counts: emptyCounts(), counted: [] };
+    const counts = emptyCounts();
+    for (const s of DAILY_SECTIONS) {
+      counts[s] = Math.max(localDay.counts[s], Number(remoteDay.counts[s]) || 0);
+    }
+    const counted = [...new Set([...localDay.counted, ...remoteDay.counted])].slice(-600);
+    days[k] = { counts, counted };
+  }
+  const planStart = clean.planStart < local.planStart ? clean.planStart : local.planStart;
+  const today = todayKey();
+  if (!days[today]) days[today] = { counts: emptyCounts(), counted: [] };
+  return { planStart, days };
+}
+
+/** Merge two synced copies (used when merging local + cloud progress). */
+export function mergeDailySync(
+  a: DailySyncState | undefined,
+  b: DailySyncState | undefined,
+): DailySyncState | undefined {
+  const ca = sanitizeDailySync(a);
+  const cb = sanitizeDailySync(b);
+  if (!ca) return cb;
+  if (!cb) return ca;
+  const asState: DailyTargetState = {
+    planStart: ca.planStart,
+    days: Object.fromEntries(
+      Object.entries(ca.days).map(([k, d]) => [k, sanitizeDay(d)]),
+    ),
+  };
+  return dailyToSync(mergeDailyWithSync(asState, cb));
+}

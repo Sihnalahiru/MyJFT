@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Flame, Minus, Plus, Target, TrendingUp } from 'lucide-react';
+import { Award, Cloud, Flame, Minus, Plus, Target, TrendingUp } from 'lucide-react';
 import type { UserProgress } from '../types';
 import type { NavTab } from './DashboardView';
 import {
@@ -25,6 +25,8 @@ interface DailyTargetCardProps {
   overallPct: number;
   onNavigate: (tab: NavTab) => void;
   onAdjust: (section: DailySection, delta: number) => void;
+  /** True when the daily-target state is cloud-synced across devices. */
+  synced?: boolean;
 }
 
 const SECTION_META: Record<
@@ -54,6 +56,7 @@ export const DailyTargetCard: React.FC<DailyTargetCardProps> = ({
   overallPct,
   onNavigate,
   onAdjust,
+  synced = false,
 }) => {
   const today = todayState(state);
   const pct = dailyPercent(today.counts);
@@ -68,7 +71,11 @@ export const DailyTargetCard: React.FC<DailyTargetCardProps> = ({
       : 0;
   const bestMock =
     progress.mockExams.length > 0
-      ? Math.max(...progress.mockExams.map((e) => Math.round((e.score / e.total) * 250)))
+      ? Math.max(
+          ...progress.mockExams.map(
+            (e) => e.scaledScore ?? Math.round(10 + (e.score / Math.max(1, e.total)) * 240),
+          ),
+        )
       : 0;
   // Estimate only: mock performance weighs most, then quiz accuracy, then
   // overall curriculum coverage. Labelled as an estimate in the UI.
@@ -117,6 +124,11 @@ export const DailyTargetCard: React.FC<DailyTargetCardProps> = ({
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-teal-800">
             <Target className="h-3.5 w-3.5" />
             Daily Target · 30-Day Plan
+            {synced && (
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-bold normal-case tracking-normal text-emerald-700">
+                <Cloud className="h-3 w-3" /> Synced
+              </span>
+            )}
           </div>
           <h2 className="mt-0.5 text-base font-bold text-slate-900">
             Day {day}/30 · {phase.label}

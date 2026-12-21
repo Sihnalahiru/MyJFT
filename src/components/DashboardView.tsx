@@ -17,7 +17,7 @@ import {
   Trophy,
   Upload,
 } from 'lucide-react';
-import type { BookId, CurriculumSummary, GrammarImage, UserProgress } from '../types';
+import type { BookId, CurriculumSummary, GrammarImage, NormalizedQuiz, UserProgress } from '../types';
 import { formatDuration } from '../utils/format';
 import { exportProgressJson, parseImportedProgress } from '../utils/storage';
 import { GRAMMAR_NOTES } from '../data/grammarNotes';
@@ -25,6 +25,10 @@ import { JAPANESE_PARTICLES } from '../data/particlesAndPhrases';
 import { AUDITED_IMAGES, getAuditedImageUrl } from '../data/imageCatalog';
 import { PWAInstallButton } from './PWAInstallButton';
 import { DailyTargetCard } from './DailyTargetCard';
+import { ReviewSession } from './ReviewSession';
+import { dueSrsItems } from '../utils/srs';
+import { estimateScaledScore } from '../utils/mockScore';
+import { CONVERSATION_QUESTIONS } from '../data/conversation';
 import type { DailySection, DailyTargetState } from '../utils/dailyTargets';
 import { ESSENTIAL_VOCABULARY } from '../data/essentialVocabulary';
 import { READING_PASSAGES } from '../data/readingComprehension';
@@ -40,7 +44,9 @@ export type NavTab =
   | 'exam'
   | 'audio'
   | 'essential'
-  | 'reading';
+  | 'reading'
+  | 'conversation'
+  | 'review';
 
 export interface ResetSectionsSelection {
   quizzes: boolean;
@@ -64,6 +70,9 @@ interface DashboardViewProps {
   cloudSyncSlot?: React.ReactNode;
   dailyState: DailyTargetState;
   onAdjustDaily: (section: DailySection, delta: number) => void;
+  quizzes: NormalizedQuiz[];
+  onReviewAnswer: (questionId: string, selected: string, correct: boolean) => void;
+  dailySynced: boolean;
 }
 
 interface RoadmapNode {
@@ -92,7 +101,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   cloudSyncSlot,
   dailyState,
   onAdjustDaily,
+  quizzes,
+  onReviewAnswer,
+  dailySynced,
 }) => {
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
@@ -149,10 +162,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const e1Pct = summary.by_book.elem1 > 0 ? Math.min(100, Math.round((e1Done / summary.by_book.elem1) * 100)) : 0;
   const e2Done = Object.keys(progress.answered).filter((k) => k.includes('_e2_') || k.includes('elem2')).length;
   const e2Pct = summary.by_book.elem2 > 0 ? Math.min(100, Math.round((e2Done / summary.by_book.elem2) * 100)) : 0;
+  const mockScaled = (e: UserProgress['mockExams'][number]) =>
+    e.scaledScore ?? estimateScaledScore(e.score, e.total);
   const bestScaled =
-    progress.mockExams.length > 0
-      ? Math.max(...progress.mockExams.map((e) => Math.round((e.score / e.total) * 250)))
-      : 0;
+    progress.mockExams.length > 0 ? Math.max(...progress.mockExams.map(mockScaled)) : 0;
+  const lastMock = progress.mockExams[0] ? mockScaled(progress.mockExams[0]) : 0;
+  const prevMock = progress.mockExams[1] ? mockScaled(progress.mockExams[1]) : 0;
+  const mockTrend = lastMock && prevMock ? lastMock - prevMock : 0;
+  const dueReview = dueSrsItems(progress.srsItems);
 
   const overallPct = Math.round(
     (kanaPct + kanjiPct + Math.min(100, Math.round((answeredCount / Math.max(1, summary.total_quizzes)) * 100))) / 3,
@@ -313,6 +330,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       accent: 'bg-slate-800 text-white border-slate-900',
     },
     {
+      id: 'conversation',
+      unit: 'Unit 8B · Section 2',
+      title: 'Conversation & Expression',
+      jp: 'かいわ と ひょうげん',
+      meta: `${CONVERSATION_QUESTIONS.length} situation questions · greetings, requests, workplace`,
+      progressPct: Math.round(
+        (CONVERSATION_QUESTIONS.filter((q) => progress.answered[q.id]?.correct).length /
+          Math.max(1, CONVERSATION_QUESTIONS.length)) *
+          100,
+      ),
+      done:
+        CONVERSATION_QUESTIONS.filter((q) => progress.answered[q.id]?.correct).length >=
+        CONVERSATION_QUESTIONS.length,
+      icon: <Sparkles className="h-6 w-6" />,
+      offsetClass: 'self-end mr-6 sm:mr-10',
+      action: () => onNavigate('conversation'),
+      accent: 'bg-cyan-600 text-white border-cyan-700',
+    },
+    {
       id: 'mock',
       unit: 'Final Boss · JFT-Basic',
       title: 'Real CBT Mock Exams',
@@ -411,52 +447,117 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         overallPct={overallPct}
         onNavigate={onNavigate}
         onAdjust={onAdjustDaily}
+        synced={dailySynced}
       />
 
       {/* Google Login & Cross-Device Cloud Sync */}
       {cloudSyncSlot}
 
-      {/* Daily Smart Review & Mistakes Deck Card */}
+      {/* Spaced-repetition review due today + mock score trend */}
+      {progress.mockExams.length > 0 && (
+        <section className="rounded-3xl border border-emerald-200 bg-white p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">
+                Mock Exam Score (estimate)
+              </div>
+              <div className="font-si text-[11px] text-slate-500">
+                පාස් ලකුණ 200/250 — අන්තිම mock එකයි හොඳම එකයි
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('exam')}
+              className="rounded-xl bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white transition active:scale-95"
+            >
+              New Mock
+            </button>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-2xl bg-emerald-50 py-2.5">
+              <div className="font-mono-num text-lg font-bold text-emerald-800">{lastMock}</div>
+              <div className="text-[10px] font-semibold text-emerald-700">Last /250</div>
+            </div>
+            <div className="rounded-2xl bg-teal-50 py-2.5">
+              <div className="font-mono-num text-lg font-bold text-teal-800">{bestScaled}</div>
+              <div className="text-[10px] font-semibold text-teal-700">Best /250</div>
+            </div>
+            <div className="rounded-2xl bg-slate-50 py-2.5">
+              <div
+                className={`font-mono-num text-lg font-bold ${
+                  mockTrend > 0 ? 'text-emerald-600' : mockTrend < 0 ? 'text-rose-600' : 'text-slate-600'
+                }`}
+              >
+                {progress.mockExams.length > 1
+                  ? `${mockTrend > 0 ? '▲ +' : mockTrend < 0 ? '▼ ' : ''}${mockTrend}`
+                  : '—'}
+              </div>
+              <div className="text-[10px] font-semibold text-slate-500">Trend</div>
+            </div>
+          </div>
+          <div className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`progress-bar h-full rounded-full ${lastMock >= 200 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+              style={{ width: `${Math.min(100, (lastMock / 250) * 100)}%` }}
+            />
+            <span className="absolute top-0 h-full w-0.5 bg-rose-500" style={{ left: '80%' }} />
+          </div>
+          <div className="mt-1 flex justify-between text-[10px] font-semibold text-slate-400">
+            <span>0</span>
+            <span className="text-rose-500">Pass 200</span>
+            <span>250</span>
+          </div>
+        </section>
+      )}
+
       <section className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-800">
               <AlertCircle className="h-3.5 w-3.5" />
-              Daily Review Deck
+              Review Due Today · නැවත බැලීම
             </div>
             <h2 className="mt-0.5 text-base font-bold text-slate-900">
-              {mistakesCount > 0
-                ? `${mistakesCount} Mistakes Ready to Fix`
-                : 'Due Today — 10 Smart Questions'}
+              {dueReview.length > 0
+                ? `${dueReview.length} questions due for review`
+                : 'No reviews due today 🎉'}
             </h2>
             <p className="font-si text-[11px] text-slate-600">
-              වැරදුණු ප්‍රශ්න සහ අද පුහුණු විය යුතු ප්‍රශ්න 10ක්
+              වැරදුණු ප්‍රශ්න දවස් 1 → 3 → 7 පිළිවෙළට ආයෙත් එනවා. ඒකයි මතක තියාගන්න රහස.
             </p>
           </div>
-          <span className="font-mono-num rounded-2xl bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-900">
-            10Q
+          <span className="font-mono-num shrink-0 rounded-2xl bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-900">
+            {dueReview.length}Q
           </span>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => onStartQuizMode('daily10')}
-            className="rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 transition active:scale-[0.98] hover:bg-amber-400"
-          >
-            Start Due Today 10Q
-          </button>
-          <button
-            type="button"
-            onClick={() => onStartQuizMode('mistakes')}
-            className={`rounded-xl border px-3 py-2 text-xs font-bold transition active:scale-[0.98] ${
-              mistakesCount > 0
-                ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            Mistakes ({mistakesCount})
-          </button>
-        </div>
+        {reviewOpen ? (
+          <div className="mt-3">
+            <ReviewSession
+              dueItems={dueReview}
+              quizzes={quizzes}
+              onReviewAnswer={onReviewAnswer}
+              onClose={() => setReviewOpen(false)}
+            />
+          </div>
+        ) : (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={dueReview.length === 0}
+              onClick={() => setReviewOpen(true)}
+              className="rounded-xl bg-amber-500 px-3 py-2.5 text-xs font-bold text-slate-950 transition active:scale-[0.98] hover:bg-amber-400 disabled:opacity-40"
+            >
+              Start Review ({Math.min(dueReview.length, 20)}Q)
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartQuizMode('mistakes')}
+              className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-800 transition active:scale-[0.98] hover:bg-rose-100"
+            >
+              All Mistakes ({mistakesCount})
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Duolingo-Style Winding Learning Roadmap */}

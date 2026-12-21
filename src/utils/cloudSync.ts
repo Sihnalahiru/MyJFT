@@ -9,6 +9,8 @@ import {
   STUDY_LIMITS,
 } from '../firebase';
 import type { BookId, UserProgress } from '../types';
+import { mergeSrsItems, sanitizeSrsItems } from './srs';
+import { mergeDailySync, sanitizeDailySync } from './dailyTargets';
 
 export function dedupeBounded(arr: string[] | undefined, max: number): string[] {
   if (!Array.isArray(arr)) return [];
@@ -59,6 +61,8 @@ export function sanitizeMockExams(
     const books: BookId[] = Array.isArray(e.books)
       ? e.books.filter((b): b is BookId => b === 'starter' || b === 'elem1' || b === 'elem2')
       : [];
+    const scaled = Number((e as { scaledScore?: unknown }).scaledScore);
+    const rawSectionPct = (e as { sectionPct?: unknown }).sectionPct;
     out.push({
       id,
       date: String(e.date || new Date().toISOString()).slice(0, 40),
@@ -66,6 +70,16 @@ export function sanitizeMockExams(
       total: Math.max(1, Number(e.total) || 1),
       durationSec: Math.max(0, Number(e.durationSec) || 0),
       books,
+      ...(Number.isFinite(scaled) && scaled > 0
+        ? { scaledScore: Math.min(250, Math.round(scaled)) }
+        : {}),
+      ...(Array.isArray(rawSectionPct)
+        ? {
+            sectionPct: rawSectionPct
+              .slice(0, 4)
+              .map((v) => Math.min(100, Math.max(0, Math.round(Number(v) || 0)))),
+          }
+        : {}),
     });
   }
   out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -110,6 +124,8 @@ export function mergeProgress(local: UserProgress, cloud: UserProgress): UserPro
       STUDY_LIMITS.vocabMasteredMax,
     ),
     mockExams: sanitizeMockExams([...cloud.mockExams, ...local.mockExams]),
+    srsItems: mergeSrsItems(local.srsItems, cloud.srsItems),
+    dailySync: mergeDailySync(local.dailySync, cloud.dailySync),
   };
 }
 
@@ -121,6 +137,8 @@ export function progressFingerprint(progress: UserProgress): string {
     km: dedupeBounded(progress.kanaMastered, STUDY_LIMITS.kanaMasteredMax).sort(),
     vm: dedupeBounded(progress.vocabMastered, STUDY_LIMITS.vocabMasteredMax).sort(),
     me: sanitizeMockExams(progress.mockExams),
+    srs: sanitizeSrsItems(progress.srsItems),
+    ds: sanitizeDailySync(progress.dailySync) ?? null,
   };
   return JSON.stringify(clean);
 }
@@ -179,6 +197,8 @@ export async function fetchCloudProgress(uid: string): Promise<{
         kanaMastered: dedupeBounded(data.kanaMastered as string[], STUDY_LIMITS.kanaMasteredMax),
         vocabMastered: dedupeBounded(data.vocabMastered as string[], STUDY_LIMITS.vocabMasteredMax),
         mockExams: sanitizeMockExams(data.mockExams as UserProgress['mockExams']),
+        srsItems: sanitizeSrsItems(data.srsItems),
+        dailySync: sanitizeDailySync(data.dailySync),
       },
     };
   } catch (error) {
@@ -186,14 +206,33 @@ export async function fetchCloudProgress(uid: string): Promise<{
   }
 }
 
+export interface SaveCloudResult {
+  /** True when the write only succeeded without the new fields, i.e. the
+   *  published Firestore rules do not whitelist srsItems/dailySync yet. */
+  rulesPending: boolean;
+}
+
+function isPermissionError(error: unknown): boolean {
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    code.includes('permission-denied') ||
+    msg.includes('permission-denied') ||
+    msg.includes('PERMISSION_DENIED')
+  );
+}
+
 export async function saveCloudProgress(
   uid: string,
   progress: UserProgress,
   docExists: boolean,
-): Promise<void> {
+): Promise<SaveCloudResult> {
   const path = `users/${uid}/studyState/main`;
   const ref = doc(db, 'users', uid, 'studyState', 'main');
-  const fields = {
+  const legacyFields = {
     answeredMap: sanitizeAnsweredMap(progress.answered),
     learnedKanji: dedupeBounded(progress.learnedKanji, STUDY_LIMITS.learnedKanjiMax),
     reviewKanji: dedupeBounded(progress.reviewKanji, STUDY_LIMITS.reviewKanjiMax),
@@ -202,18 +241,40 @@ export async function saveCloudProgress(
     mockExams: sanitizeMockExams(progress.mockExams),
     updatedAt: serverTimestamp(),
   };
+  const fullFields: Record<string, unknown> = {
+    ...legacyFields,
+    srsItems: sanitizeSrsItems(progress.srsItems),
+  };
+  const dailySync = sanitizeDailySync(progress.dailySync);
+  if (dailySync) fullFields.dailySync = dailySync;
 
-  try {
+  const write = async (fields: Record<string, unknown>) => {
     if (!docExists) {
-      await setDoc(ref, {
-        ownerId: uid,
-        ...fields,
-        createdAt: serverTimestamp(),
-      });
+      await setDoc(ref, { ownerId: uid, ...fields, createdAt: serverTimestamp() });
     } else {
       await updateDoc(ref, fields);
     }
+  };
+
+  try {
+    await write(fullFields);
+    return { rulesPending: false };
   } catch (error) {
-    handleFirestoreError(error, docExists ? OperationType.UPDATE : OperationType.CREATE, path);
+    if (!isPermissionError(error)) {
+      handleFirestoreError(error, docExists ? OperationType.UPDATE : OperationType.CREATE, path);
+    }
+    // Published rules do not whitelist the new fields yet (Lahiru must
+    // re-publish firestore.rules). Degrade gracefully: sync the legacy
+    // fields so progress is never lost; SRS/daily stay local meanwhile.
+    try {
+      await write(legacyFields);
+      return { rulesPending: true };
+    } catch (legacyError) {
+      handleFirestoreError(
+        legacyError,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path,
+      );
+    }
   }
 }

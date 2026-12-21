@@ -1,4 +1,6 @@
 import type { UserProgress } from '../types';
+import { sanitizeSrsItems } from './srs';
+import { sanitizeDailySync } from './dailyTargets';
 
 const STORAGE_KEY = 'myjft_progress_v1';
 
@@ -23,6 +25,8 @@ export function loadProgress(): UserProgress {
       kanaMastered: Array.isArray(parsed.kanaMastered) ? parsed.kanaMastered : [],
       vocabMastered: Array.isArray(parsed.vocabMastered) ? parsed.vocabMastered : [],
       mockExams: Array.isArray(parsed.mockExams) ? parsed.mockExams : [],
+      srsItems: sanitizeSrsItems(parsed.srsItems),
+      dailySync: sanitizeDailySync(parsed.dailySync),
     };
   } catch {
     return DEFAULT_PROGRESS;
@@ -75,6 +79,8 @@ export function parseImportedProgress(rawText: string): UserProgress | null {
       kanaMastered: Array.isArray(src.kanaMastered) ? src.kanaMastered.map(String) : [],
       vocabMastered: Array.isArray(src.vocabMastered) ? src.vocabMastered.map(String) : [],
       mockExams: Array.isArray(src.mockExams) ? src.mockExams : [],
+      srsItems: sanitizeSrsItems(src.srsItems),
+      dailySync: sanitizeDailySync(src.dailySync),
     };
     saveProgress(cleanProgress);
     return cleanProgress;

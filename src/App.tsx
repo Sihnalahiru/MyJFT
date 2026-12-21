@@ -11,7 +11,9 @@ import {
   Layers,
   ListChecks,
   Loader2,
+  MessageCircle,
   Newspaper,
+  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -53,6 +55,8 @@ import {
   saveCloudProgress,
   upsertUserProfile,
 } from './utils/cloudSync';
+import { sanitizeSrsItems } from './utils/srs';
+import { sanitizeDailySync } from './utils/dailyTargets';
 import { CloudSyncCard, type CloudSyncStatus } from './components/CloudSyncCard';
 import { DashboardView, type NavTab } from './components/DashboardView';
 import { QuizView } from './components/QuizView';
@@ -64,11 +68,16 @@ import { GrammarLibraryView } from './components/GrammarLibraryView';
 import { VocabularyView } from './components/VocabularyView';
 import { EssentialVocabView } from './components/EssentialVocabView';
 import { ReadingView } from './components/ReadingView';
+import { ConversationView } from './components/ConversationView';
+import { ReviewSession } from './components/ReviewSession';
+import { applySrsAnswer, dueSrsItems, seedSrsFromAnswered } from './utils/srs';
 import {
+  dailyToSync,
   ensureDailyAtLeast,
   incrementDaily,
   incrementDailyOnce,
   loadDailyTargets,
+  mergeDailyWithSync,
   saveDailyTargets,
   todayState,
   type DailySection,
@@ -90,6 +99,8 @@ const SECTION_META: Record<NavTab, { label: string; jp: string }> = {
   audio: { label: 'Audio Library', jp: 'おんせい' },
   essential: { label: 'Essential Vocabulary', jp: 'ひっす ことば' },
   reading: { label: 'Reading Comprehension', jp: 'どっかい' },
+  conversation: { label: 'Conversation & Expression', jp: 'かいわ と ひょうげん' },
+  review: { label: 'Review Due Today', jp: 'ふくしゅう' },
 };
 
 const TOP_MENU_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
@@ -103,6 +114,8 @@ const TOP_MENU_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }
   { id: 'audio', label: 'Audio', icon: <Headphones className="h-3.5 w-3.5" /> },
   { id: 'essential', label: 'Essential', icon: <Layers className="h-3.5 w-3.5" /> },
   { id: 'reading', label: 'Reading', icon: <Newspaper className="h-3.5 w-3.5" /> },
+  { id: 'conversation', label: 'Talk', icon: <MessageCircle className="h-3.5 w-3.5" /> },
+  { id: 'review', label: 'Review', icon: <RotateCcw className="h-3.5 w-3.5" /> },
 ];
 
 export default function App() {
@@ -131,6 +144,45 @@ export default function App() {
     });
   };
 
+  const dailyRef = useRef<DailyTargetState>(daily);
+  dailyRef.current = daily;
+
+  // Mirror daily-target state into progress.dailySync for cloud sync.
+  useEffect(() => {
+    const syncCopy = dailyToSync(daily);
+    setProgress((prev) => {
+      if (JSON.stringify(prev.dailySync ?? null) === JSON.stringify(syncCopy)) return prev;
+      const next = { ...prev, dailySync: syncCopy };
+      saveProgress(next);
+      return next;
+    });
+  }, [daily]);
+
+  // Merge a cloud dailySync copy (from another device) into local daily state.
+  const progressDailySync = progress.dailySync;
+  useEffect(() => {
+    if (!progressDailySync) return;
+    const merged = mergeDailyWithSync(dailyRef.current, progressDailySync);
+    if (JSON.stringify(merged) !== JSON.stringify(dailyRef.current)) {
+      saveDailyTargets(merged);
+      setDaily(merged);
+    }
+  }, [progressDailySync]);
+
+  // Seed SRS from past wrong answers once (existing mistakes enter review).
+  const srsSeededRef = useRef(false);
+  useEffect(() => {
+    if (srsSeededRef.current) return;
+    srsSeededRef.current = true;
+    setProgress((prev) => {
+      const seeded = seedSrsFromAnswered(prev);
+      if (seeded.length === (prev.srsItems || []).length) return prev;
+      const next = { ...prev, srsItems: seeded };
+      saveProgress(next);
+      return next;
+    });
+  }, []);
+
   const [senseiOpen, setSenseiOpen] = useState(false);
   const [senseiContext, setSenseiContext] = useState<SenseiContext>({
     section: 'MyJFT Study',
@@ -144,6 +196,7 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [rulesPending, setRulesPending] = useState(false);
 
   const progressRef = useRef<UserProgress>(progress);
   progressRef.current = progress;
@@ -203,7 +256,8 @@ export default function App() {
     setSyncStatus('syncing');
     setSyncError(null);
     try {
-      await saveCloudProgress(uid, data, docExistsRef.current);
+      const result = await saveCloudProgress(uid, data, docExistsRef.current);
+      setRulesPending(result.rulesPending);
       docExistsRef.current = true;
       lastUploadedFpRef.current = fp;
       setLastSyncedAt(formatSyncTime());
@@ -251,7 +305,8 @@ export default function App() {
         const cloudFp = cloud.progress ? progressFingerprint(cloud.progress) : '';
 
         if (hasPendingReset || !cloud.exists || mergedFp !== cloudFp) {
-          await saveCloudProgress(currentUid, merged, cloud.exists);
+          const initResult = await saveCloudProgress(currentUid, merged, cloud.exists);
+          setRulesPending(initResult.rulesPending);
           docExistsRef.current = true;
           try {
             localStorage.removeItem(PENDING_RESET_KEY);
@@ -284,6 +339,8 @@ export default function App() {
                 STUDY_LIMITS.vocabMasteredMax,
               ),
               mockExams: sanitizeMockExams(d.mockExams as UserProgress['mockExams']),
+              srsItems: sanitizeSrsItems(d.srsItems),
+              dailySync: sanitizeDailySync(d.dailySync),
             };
             const incomingFp = progressFingerprint(incomingCloud);
             if (incomingFp === lastUploadedFpRef.current) return;
@@ -386,6 +443,8 @@ export default function App() {
           kanaMastered: sections.kana ? [] : prev.kanaMastered,
           vocabMastered: sections.vocab ? [] : prev.vocabMastered || [],
           mockExams: sections.mockExams ? [] : prev.mockExams,
+          srsItems: sections.quizzes ? [] : prev.srsItems || [],
+          dailySync: prev.dailySync,
         };
 
     saveProgress(next);
@@ -413,7 +472,8 @@ export default function App() {
     setSyncStatus('syncing');
     setSyncError(null);
     try {
-      await saveCloudProgress(authUser.uid, next, docExistsRef.current);
+      const resetResult = await saveCloudProgress(authUser.uid, next, docExistsRef.current);
+      setRulesPending(resetResult.rulesPending);
       docExistsRef.current = true;
       lastUploadedFpRef.current = nextFp;
       try {
@@ -635,6 +695,8 @@ export default function App() {
         ...prev.answered,
         [quizId]: { selected, correct, timestamp: Date.now() },
       },
+      // Wrong answers are scheduled for spaced review (1 → 3 → 7 days).
+      srsItems: applySrsAnswer(prev.srsItems, quizId, correct, false),
     }));
     if (quizId.startsWith('reading-')) {
       // A reading passage counts once per day, when all its questions are answered.
@@ -657,6 +719,22 @@ export default function App() {
     } else if (!alreadyAnswered) {
       updateDaily((prev) => incrementDailyOnce(prev, 'quiz', `quiz:${quizId}`));
     }
+  };
+
+  const handleReviewAnswer = (quizId: string, selected: string, correct: boolean) => {
+    updateProgress((prev) => ({
+      ...prev,
+      answered: {
+        ...prev.answered,
+        [quizId]: { selected, correct, timestamp: Date.now() },
+      },
+      srsItems: applySrsAnswer(prev.srsItems, quizId, correct, true),
+    }));
+    updateDaily((prev) => incrementDailyOnce(prev, 'quiz', `review:${quizId}`));
+  };
+
+  const handleListeningDone = (quizId: string) => {
+    updateDaily((prev) => incrementDailyOnce(prev, 'listening', `listening:${quizId}`));
   };
 
   const handleToggleLearnedKanji = (id: string) => {
@@ -740,7 +818,11 @@ export default function App() {
                   ? 'Essential Vocabulary Groups: time/dates, counters, places, food, family/body, weather and transport words with Sinhala meanings.'
                   : tab === 'reading'
                     ? 'Reading Comprehension: notices, messages and forms/tickets with Sinhala explanations.'
-                    : tab === 'audio'
+                    : tab === 'conversation'
+                      ? 'Conversation & Expression: situation questions — greetings, requests, workplace, shopping, station, hospital, phone, invitations, permission.'
+                      : tab === 'review'
+                        ? 'Spaced-repetition review of past mistakes (1 → 3 → 7 day intervals).'
+                        : tab === 'audio'
                   ? `Official Irodori MP3 audio library (${audioTracks.length} grammar & vocabulary tracks).`
                   : `JFT-Basic roadmap overview. Answered: ${Object.keys(progress.answered).length}/${quizzes.length}, Kanji: ${progress.learnedKanji.length}/${kanji.length}, Kana: ${progress.kanaMastered.length}/${alphabet.length}.`;
     openSenseiWithContext(label, `${label} Quick Review`, defaultText, 'review');
@@ -883,10 +965,10 @@ export default function App() {
             </div>
           </div>
 
-          {/* Row 2: All 10 App Menus Always Visible in a Compact 2x5 Top Grid */}
+          {/* Row 2: All 12 App Menus Always Visible in a Compact 2x6 Top Grid */}
           <nav
             aria-label="Main navigation"
-            className="grid grid-cols-5 gap-1 border-t border-slate-100 px-2.5 py-1.5"
+            className="grid grid-cols-6 gap-1 border-t border-slate-100 px-2.5 py-1.5"
           >
             {TOP_MENU_ITEMS.map((item) => {
               const active = tab === item.id;
@@ -929,6 +1011,9 @@ export default function App() {
               onResetSections={handleResetSections}
               dailyState={daily}
               onAdjustDaily={handleAdjustDaily}
+              quizzes={quizzes}
+              onReviewAnswer={handleReviewAnswer}
+              dailySynced={Boolean(authUser) && syncStatus === 'synced' && !rulesPending}
               cloudSyncSlot={
                 <CloudSyncCard
                   user={authUser}
@@ -1016,7 +1101,25 @@ export default function App() {
             />
           )}
           {tab === 'reading' && <ReadingView progress={progress} onAnswer={handleAnswer} />}
-          {tab === 'audio' && <AudioLibraryView tracks={audioTracks} />}
+          {tab === 'conversation' && (
+            <ConversationView answered={progress.answered} onAnswer={handleAnswer} />
+          )}
+          {tab === 'review' && (
+            <ReviewSession
+              dueItems={dueSrsItems(progress.srsItems)}
+              quizzes={quizzes}
+              onReviewAnswer={handleReviewAnswer}
+              onClose={() => navigateTo('home')}
+            />
+          )}
+          {tab === 'audio' && (
+            <AudioLibraryView
+              tracks={audioTracks}
+              quizzes={quizzes}
+              onAnswer={handleAnswer}
+              onListeningDone={handleListeningDone}
+            />
+          )}
         </main>
 
         {/* Universal AI Sensei Popup Modal (available across study views + Mock Exam results coach) */}

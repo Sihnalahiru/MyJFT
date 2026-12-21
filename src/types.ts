@@ -110,6 +110,29 @@ export interface CurriculumSummary {
   pdfs: GrammarPdf[];
 }
 
+/** One spaced-repetition item: a question id scheduled for review. */
+export interface SrsItem {
+  /** Question id as recorded in `answered` (essential-quiz-…, reading-…, conversation-…, quiz bank id). */
+  id: string;
+  /** Local date key (yyyy-mm-dd) the item becomes due. */
+  due: string;
+  /** Interval stage: 0 → +1 day, 1 → +3 days, 2 → +7 days, 3 → graduated (kept briefly). */
+  stage: number;
+  updatedAt: number;
+}
+
+/** Cloud-synced copy of the daily-target / 30-day-plan state (bounded). */
+export interface DailySyncState {
+  planStart: string;
+  days: Record<
+    string,
+    {
+      counts: Record<string, number>;
+      counted: string[];
+    }
+  >;
+}
+
 export interface UserProgress {
   answered: Record<string, { selected: string; correct: boolean; timestamp: number }>;
   learnedKanji: string[];
@@ -123,6 +146,14 @@ export interface UserProgress {
     total: number;
     durationSec: number;
     books: BookId[];
+    /** Estimated scaled score /250 (newer mocks only). */
+    scaledScore?: number;
+    /** Per-section % correct: [script_vocab, conv_expr, listening, reading]. */
+    sectionPct?: number[];
   }>;
+  /** Spaced-repetition schedule (synced when Firestore rules allow). */
+  srsItems?: SrsItem[];
+  /** Daily-target state copy for cross-device sync (synced when rules allow). */
+  dailySync?: DailySyncState;
 }
 

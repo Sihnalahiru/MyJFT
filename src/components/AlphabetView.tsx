@@ -5,6 +5,7 @@ import { shuffleArray } from '../utils/format';
 import { speakJapanese } from '../utils/speech';
 import { WRITING_PHRASES } from '../data/particlesAndPhrases';
 import { PhraseTracingCard } from './PhraseTracingCard';
+import { KanaSpeedDrill } from './KanaSpeedDrill';
 
 interface AlphabetViewProps {
   alphabet: KanaEntry[];
@@ -16,7 +17,7 @@ interface AlphabetViewProps {
 }
 
 type ScriptMode = 'hiragana' | 'katakana' | 'both';
-type ViewMode = 'chart' | 'write' | 'quiz';
+type ViewMode = 'chart' | 'write' | 'quiz' | 'speed';
 
 export const AlphabetView: React.FC<AlphabetViewProps> = ({
   alphabet,
@@ -106,6 +107,16 @@ export const AlphabetView: React.FC<AlphabetViewProps> = ({
             >
               Kana Quiz
             </button>
+            <button
+              onClick={() => handleModeSwitch('speed')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                mode === 'speed'
+                  ? 'bg-violet-600 text-white'
+                  : 'border border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              ⚡ Speed Drill
+            </button>
           </div>
         </div>
 
@@ -181,7 +192,9 @@ export const AlphabetView: React.FC<AlphabetViewProps> = ({
         </button>
       </section>
 
-      {mode === 'write' ? (
+      {mode === 'speed' ? (
+        <KanaSpeedDrill alphabet={alphabet} onRoundComplete={onCompleteRound} />
+      ) : mode === 'write' ? (
         <div className="space-y-4">
           {WRITING_PHRASES.map((phrase) => (
             <PhraseTracingCard key={phrase.id} phrase={phrase} />

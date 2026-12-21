@@ -1,14 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Headphones, Pause, Play, Repeat, SkipBack, SkipForward } from 'lucide-react';
-import type { AudioTrack, BookId } from '../types';
+import type { AudioTrack, BookId, NormalizedQuiz } from '../types';
+import { ListeningExam } from './ListeningExam';
 import { BOOK_META } from '../utils/format';
 import { resolveMediaUrl } from '../data/imageCatalog';
 
 interface AudioLibraryViewProps {
   tracks: AudioTrack[];
+  quizzes?: NormalizedQuiz[];
+  onAnswer?: (quizId: string, selected: string, correct: boolean) => void;
+  onListeningDone?: (quizId: string) => void;
 }
 
-export const AudioLibraryView: React.FC<AudioLibraryViewProps> = ({ tracks }) => {
+export const AudioLibraryView: React.FC<AudioLibraryViewProps> = ({
+  tracks,
+  quizzes = [],
+  onAnswer,
+  onListeningDone,
+}) => {
+  const [examMode, setExamMode] = useState(false);
   const [typeFilter, setTypeFilter] = useState<'grammar' | 'vocabulary'>('grammar');
   const [bookFilter, setBookFilter] = useState<BookId>('starter');
   const [lessonFilter, setLessonFilter] = useState<number | 'all'>('all');
@@ -122,6 +132,30 @@ export const AudioLibraryView: React.FC<AudioLibraryViewProps> = ({ tracks }) =>
 
   return (
     <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-1.5 rounded-3xl border border-slate-200 bg-white p-1.5">
+        <button
+          type="button"
+          onClick={() => setExamMode(false)}
+          className={`rounded-2xl py-2.5 text-xs font-bold transition active:scale-[0.99] ${
+            !examMode ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          🎵 Audio Library
+        </button>
+        <button
+          type="button"
+          onClick={() => setExamMode(true)}
+          className={`rounded-2xl py-2.5 text-xs font-bold transition active:scale-[0.99] ${
+            examMode ? 'bg-sky-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          🎧 Listening Exam Mode
+        </button>
+      </div>
+      {examMode && onAnswer ? (
+        <ListeningExam quizzes={quizzes} onAnswer={onAnswer} onListeningDone={onListeningDone} />
+      ) : (
+        <>
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -369,6 +403,8 @@ export const AudioLibraryView: React.FC<AudioLibraryViewProps> = ({ tracks }) =>
           })
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };
