@@ -1,0 +1,7 @@
+{
+  "name": "MyJFT — Irodori Japanese",
+  "description": "Interactive JFT-Basic & Irodori Japanese learning web app with 617 quiz questions, 400 kanji, Hiragana/Katakana drills, 477 audio tracks, and grammar worksheets in Sinhala and Japanese.",
+  "permissions": [],
+  "capabilities": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

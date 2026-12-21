@@ -1,0 +1,931 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flag,
+  Play,
+  RotateCcw,
+  Trophy,
+  XCircle,
+} from 'lucide-react';
+import type { BookId, NormalizedQuiz } from '../types';
+import { PAST_PAPERS } from '../data/pastPapers';
+import { LATEST_JFT_QUESTIONS } from '../data/latestJftQuestions';
+import { formatDuration } from '../utils/format';
+import { AudioPlayerWidget } from './AudioPlayerWidget';
+import { ReadingDocumentCard } from './ReadingDocumentCard';
+import { stopSpeaking } from '../utils/speech';
+import {
+  getEnglishQuestionHint,
+  renderJapaneseWithFurigana,
+  splitOptionText,
+  stripNonJapanese,
+} from '../utils/japanese';
+
+interface MockExamViewProps {
+  quizzes: NormalizedQuiz[];
+  onFinishExam: (record: {
+    id: string;
+    date: string;
+    score: number;
+    total: number;
+    durationSec: number;
+    books: BookId[];
+  }) => void;
+}
+
+export interface ExamSectionDef {
+  id: 'script_vocab' | 'conv_expr' | 'listening' | 'reading';
+  number: number;
+  jpTitle: string;
+  enTitle: string;
+  minutes: number;
+  targetCount: number;
+}
+
+export const OFFICIAL_SECTIONS: ExamSectionDef[] = [
+  {
+    id: 'script_vocab',
+    number: 1,
+    jpTitle: 'もじ と ごい',
+    enTitle: 'Script and Vocabulary',
+    minutes: 12,
+    targetCount: 12,
+  },
+  {
+    id: 'conv_expr',
+    number: 2,
+    jpTitle: 'かいわ と ひょうげん',
+    enTitle: 'Conversation and Expression',
+    minutes: 13,
+    targetCount: 12,
+  },
+  {
+    id: 'listening',
+    number: 3,
+    jpTitle: 'ちょうかい',
+    enTitle: 'Listening Comprehension',
+    minutes: 20,
+    targetCount: 14,
+  },
+  {
+    id: 'reading',
+    number: 4,
+    jpTitle: 'どっかい',
+    enTitle: 'Reading Comprehension',
+    minutes: 15,
+    targetCount: 12,
+  },
+];
+
+export interface BuiltExamPaper {
+  id: string;
+  number: number;
+  title_en: string;
+  title_jp: string;
+  badge: string;
+  questionCount: number;
+  totalMinutes: number;
+  sections: Array<{ def: ExamSectionDef; items: NormalizedQuiz[] }>;
+}
+
+const TOTAL_PAPERS = 16;
+
+function classifyPoolSection(secLabel: string): ExamSectionDef['id'] {
+  const s = secLabel.toLowerCase();
+  if (
+    s.includes('sesi 1') ||
+    s.includes('sesi i:') ||
+    s.includes('文字') ||
+    s.includes('語彙') ||
+    s.includes('අකුරු')
+  ) {
+    return 'script_vocab';
+  }
+  if (
+    s.includes('sesi 2') ||
+    s.includes('sesi ii:') ||
+    s.includes('文法') ||
+    s.includes('表現') ||
+    s.includes('සංවාද') ||
+    s.includes('ව්‍යාකරණ')
+  ) {
+    return 'conv_expr';
+  }
+  if (
+    s.includes('sesi 4: ශ්‍රවණ') ||
+    s.includes('sesi 3: ශ්‍රවණ') ||
+    s.includes('sesi iii:') ||
+    s.includes('聴解') ||
+    s.includes('ちょうかい') ||
+    s.includes('listening')
+  ) {
+    return 'listening';
+  }
+  if (
+    s.includes('sesi 5') ||
+    s.includes('sesi iv:') ||
+    s.includes('読解') ||
+    s.includes('どっかい') ||
+    s.includes('reading') ||
+    s.includes('කියවීම')
+  ) {
+    return 'reading';
+  }
+  if (s.includes('sesi 3')) return 'listening';
+  return 'conv_expr';
+}
+
+function rotateOptionsDeterministically(quiz: NormalizedQuiz, seed: number): NormalizedQuiz {
+  if (!quiz.options || quiz.options.length < 2) return quiz;
+  if (quiz.options.some((o) => o.id === 'True' || o.id === 'False')) return quiz;
+
+  const n = quiz.options.length;
+  const shift = seed % n;
+  if (shift === 0) return quiz;
+
+  const correctText = quiz.options.find((o) => o.id === quiz.correct_answer)?.text;
+  const rotatedRaw = [...quiz.options.slice(shift), ...quiz.options.slice(0, shift)];
+  const rotated = rotatedRaw.map((o, idx) => ({ id: String(idx + 1), text: o.text }));
+  const newCorrectIdx = rotated.findIndex((o) => o.text === correctText);
+
+  return {
+    ...quiz,
+    options: rotated,
+    correct_answer: newCorrectIdx >= 0 ? String(newCorrectIdx + 1) : quiz.correct_answer,
+  };
+}
+
+function convertPastPapersToBuckets(): Record<ExamSectionDef['id'], NormalizedQuiz[]> {
+  const buckets: Record<ExamSectionDef['id'], NormalizedQuiz[]> = {
+    script_vocab: [],
+    conv_expr: [],
+    listening: [],
+    reading: [],
+  };
+
+  const poolAnswers: Record<ExamSectionDef['id'], string[]> = {
+    script_vocab: [],
+    conv_expr: [],
+    listening: [],
+    reading: [],
+  };
+
+  PAST_PAPERS.forEach((paper) => {
+    paper.questions.forEach((pq) => {
+      const secId = classifyPoolSection(pq.section);
+      const cleanAns = stripNonJapanese(pq.answer_jp).replace(/^\d+\.\s*/, '').trim();
+      if (cleanAns && !poolAnswers[secId].includes(cleanAns)) {
+        poolAnswers[secId].push(cleanAns);
+      }
+    });
+  });
+
+  PAST_PAPERS.forEach((paper, pIdx) => {
+    paper.questions.forEach((pq, idx) => {
+      const secId = classifyPoolSection(pq.section);
+      const cleanPrompt = stripNonJapanese(pq.jp) || pq.jp;
+      const rawCorrect = pq.answer_jp.trim();
+      const numMatch = rawCorrect.match(/^(\d+)\.\s*/);
+
+      let options: Array<{ id: string; text: string }> = [];
+      let correctId = '1';
+
+      if (pq.options && pq.options.length >= 2) {
+        options = pq.options.map((optText, oi) => ({
+          id: String(oi + 1),
+          text: optText.replace(/^\d+\.\s*/, ''),
+        }));
+        if (numMatch) {
+          correctId = numMatch[1];
+        } else {
+          const idxMatch = options.findIndex(
+            (o) =>
+              stripNonJapanese(o.text).replace(/\s+/g, '') ===
+              stripNonJapanese(rawCorrect).replace(/\s+/g, ''),
+          );
+          correctId = idxMatch >= 0 ? String(idxMatch + 1) : '1';
+        }
+      } else {
+        const correctJp = stripNonJapanese(rawCorrect).replace(/^\d+\.\s*/, '').trim();
+        const candidates = poolAnswers[secId].filter((a) => a !== correctJp);
+        const fallbackPool = ['わかりません', 'できません', 'ありません', 'いいえ、ちがいます'];
+        const distractors: string[] = [];
+        for (let step = 1; distractors.length < 2 && step <= candidates.length + 4; step++) {
+          const pick =
+            candidates[(pIdx * 7 + idx + step * 3) % Math.max(1, candidates.length)] ||
+            fallbackPool[step % fallbackPool.length];
+          if (pick && pick !== correctJp && !distractors.includes(pick)) {
+            distractors.push(pick);
+          }
+        }
+        const combined = [correctJp, ...distractors];
+        const shift = (pIdx + idx) % combined.length;
+        const rotated = [...combined.slice(shift), ...combined.slice(0, shift)];
+        options = rotated.map((txt, oi) => ({ id: String(oi + 1), text: txt }));
+        correctId = String(rotated.indexOf(correctJp) + 1);
+      }
+
+      buckets[secId].push({
+        quiz_id: `bank_${pIdx + 1}_${idx + 1}`,
+        book_id: 'elem1',
+        book_label: 'JFT-Basic Exam Bank',
+        lesson: idx + 1,
+        can_do_id: pq.no,
+        can_do_title_sinhala: pq.tag || 'JFT-Basic Question',
+        task_category:
+          secId === 'listening' ? 'listening' : secId === 'reading' ? 'reading' : 'grammar_vocab',
+        question_type: 'multiple_choice',
+        has_audio: secId === 'listening',
+        audio_track: null,
+        has_image: Boolean(
+          pq.tag?.includes('රූප') ||
+            pq.tag?.includes('පින්තූර') ||
+            pq.jp.includes('え') ||
+            pq.jp.includes('がぞう'),
+        ),
+        image_file: null,
+        image_alt: null,
+        question_japanese: cleanPrompt,
+        question_furigana: null,
+        question_sinhala: pq.si,
+        options,
+        correct_answer: correctId,
+        audio_script_japanese: secId === 'listening' ? cleanPrompt : null,
+        audio_script_sinhala: secId === 'listening' ? pq.si : null,
+        explanation_sinhala: `නිවැරදි පිළිතුර: ${pq.answer_jp}${pq.answer_si ? ` (${pq.answer_si})` : ''}`,
+      });
+    });
+  });
+
+  return buckets;
+}
+
+function interleaveByStride<T>(items: T[], stride = 7): T[] {
+  if (items.length <= 2) return items;
+  let step = stride;
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  while (gcd(step, items.length) !== 1 && step < items.length) {
+    step += 1;
+  }
+  const out: T[] = [];
+  for (let i = 0; i < items.length; i++) {
+    out.push(items[(i * step) % items.length]);
+  }
+  return out;
+}
+
+function pickUniqueFromPool(
+  pool: NormalizedQuiz[],
+  startOffset: number,
+  count: number,
+  usedIds: Set<string>,
+): NormalizedQuiz[] {
+  if (pool.length === 0) return [];
+  const picked: NormalizedQuiz[] = [];
+  let cursor = startOffset % pool.length;
+  let guard = 0;
+
+  while (picked.length < count && guard < pool.length * 2) {
+    const candidate = pool[cursor % pool.length];
+    cursor += 1;
+    guard += 1;
+    if (!usedIds.has(candidate.quiz_id)) {
+      usedIds.add(candidate.quiz_id);
+      picked.push(candidate);
+    }
+  }
+  return picked;
+}
+
+/**
+ * Builds 16 full, balanced 50-question JFT-Basic CBT papers (Paper 01 – Paper 16).
+ * Every paper contains exact official sections:
+ * 12 Script & Vocab + 12 Conversation & Expression + 14 Listening + 12 Reading = 50 Qs (60 min),
+ * combining all 617 Irodori practice questions + 197 exam bank questions + 24 latest JFT-Basic questions.
+ */
+export function buildBalancedMockPapers(quizzes: NormalizedQuiz[]): BuiltExamPaper[] {
+  const bankBuckets = convertPastPapersToBuckets();
+
+  const gvQuizzes = quizzes.filter((q) => q.task_category === 'grammar_vocab');
+  const lsQuizzes = quizzes.filter((q) => q.task_category === 'listening');
+  const rdQuizzes = quizzes.filter((q) => q.task_category === 'reading');
+
+  // Split Irodori grammar/vocab evenly between Section 1 & Section 2
+  const svIrodori = gvQuizzes.filter((_, idx) => idx % 2 === 0);
+  const ceIrodori = gvQuizzes.filter((_, idx) => idx % 2 === 1);
+
+  const latestSv = LATEST_JFT_QUESTIONS.filter((q) => q.quiz_id.includes('_sv_')).map((q, i) =>
+    rotateOptionsDeterministically(q, i + 1),
+  );
+  const latestCe = LATEST_JFT_QUESTIONS.filter((q) => q.quiz_id.includes('_ce_')).map((q, i) =>
+    rotateOptionsDeterministically(q, i + 2),
+  );
+  const latestLs = LATEST_JFT_QUESTIONS.filter((q) => q.quiz_id.includes('_ls_')).map((q, i) =>
+    rotateOptionsDeterministically(q, i + 1),
+  );
+  const latestRd = LATEST_JFT_QUESTIONS.filter((q) => q.quiz_id.includes('_rd_')).map((q, i) =>
+    rotateOptionsDeterministically(q, i + 2),
+  );
+
+  const pools: Record<ExamSectionDef['id'], NormalizedQuiz[]> = {
+    script_vocab: interleaveByStride([...svIrodori, ...bankBuckets.script_vocab, ...latestSv], 7),
+    conv_expr: interleaveByStride([...ceIrodori, ...bankBuckets.conv_expr, ...latestCe], 11),
+    listening: interleaveByStride([...lsQuizzes, ...bankBuckets.listening, ...latestLs], 13),
+    reading: interleaveByStride([...rdQuizzes, ...bankBuckets.reading, ...latestRd], 5),
+  };
+
+  const papers: BuiltExamPaper[] = [];
+
+  for (let i = 0; i < TOTAL_PAPERS; i++) {
+    const numStr = String(i + 1).padStart(2, '0');
+    const usedIds = new Set<string>();
+    const sections = OFFICIAL_SECTIONS.map((def) => {
+      const pool = pools[def.id];
+      const items = pickUniqueFromPool(pool, i * def.targetCount, def.targetCount, usedIds);
+      return { def, items };
+    });
+    const totalQs = sections.reduce((sum, s) => sum + s.items.length, 0);
+    const totalMin = sections.reduce((sum, s) => sum + s.def.minutes, 0);
+
+    papers.push({
+      id: `paper_${numStr}`,
+      number: i + 1,
+      title_en: `Paper ${numStr}`,
+      title_jp: `もぎしけん ${numStr}`,
+      badge: `CBT PAPER ${numStr}`,
+      questionCount: totalQs,
+      totalMinutes: totalMin,
+      sections,
+    });
+  }
+
+  return papers;
+}
+
+type ExamPhase = 'setup' | 'running' | 'results';
+
+export const MockExamView: React.FC<MockExamViewProps> = ({ quizzes, onFinishExam }) => {
+  const papers = useMemo(() => buildBalancedMockPapers(quizzes), [quizzes]);
+  const [rangeFilter, setRangeFilter] = useState<'all' | '1_8' | '9_16'>('all');
+  const [phase, setPhase] = useState<ExamPhase>('setup');
+  const [activePaper, setActivePaper] = useState<BuiltExamPaper>(() => papers[0]);
+
+  const visiblePapers = useMemo(() => {
+    if (rangeFilter === '1_8') return papers.slice(0, 8);
+    if (rangeFilter === '9_16') return papers.slice(8, 16);
+    return papers;
+  }, [papers, rangeFilter]);
+
+  const totalBankCount =
+    quizzes.length +
+    PAST_PAPERS.reduce((sum, p) => sum + p.questions.length, 0) +
+    LATEST_JFT_QUESTIONS.length;
+
+  const [sectionsData, setSectionsData] = useState<
+    Array<{ def: ExamSectionDef; items: NormalizedQuiz[] }>
+  >([]);
+  const [sectionIdx, setSectionIdx] = useState(0);
+  const [questionIdx, setQuestionIdx] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [flagged, setFlagged] = useState<Record<string, boolean>>({});
+  const [sectionTimeLeft, setSectionTimeLeft] = useState(0);
+  const [elapsedTotal, setElapsedTotal] = useState(0);
+  const [confirmEndSection, setConfirmEndSection] = useState(false);
+
+  useEffect(() => {
+    if (phase !== 'running') return;
+    const timer = window.setInterval(() => {
+      setElapsedTotal((e) => e + 1);
+      setSectionTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'running' || sectionTimeLeft !== 0 || sectionsData.length === 0) return;
+    if (sectionIdx < sectionsData.length - 1) {
+      advanceSection();
+    } else {
+      finalizeExam();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sectionTimeLeft, phase]);
+
+  useEffect(() => () => stopSpeaking(), []);
+
+  const startExam = (paperChoice: BuiltExamPaper) => {
+    stopSpeaking();
+    setActivePaper(paperChoice);
+    setSectionsData(paperChoice.sections);
+    setSectionIdx(0);
+    setQuestionIdx(0);
+    setAnswers({});
+    setFlagged({});
+    setElapsedTotal(0);
+    setConfirmEndSection(false);
+    setSectionTimeLeft(paperChoice.sections[0].def.minutes * 60);
+    setPhase('running');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const advanceSection = () => {
+    stopSpeaking();
+    setConfirmEndSection(false);
+    const nextIdx = sectionIdx + 1;
+    if (nextIdx >= sectionsData.length) {
+      finalizeExam();
+      return;
+    }
+    setSectionIdx(nextIdx);
+    setQuestionIdx(0);
+    setSectionTimeLeft(sectionsData[nextIdx].def.minutes * 60);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const finalizeExam = () => {
+    stopSpeaking();
+    setConfirmEndSection(false);
+    const allItems = sectionsData.flatMap((s) => s.items);
+    const score = allItems.filter((q) => answers[q.quiz_id] === q.correct_answer).length;
+    onFinishExam({
+      id: `${activePaper.id}_${Date.now()}`,
+      date: new Date().toISOString(),
+      score,
+      total: allItems.length,
+      durationSec: elapsedTotal,
+      books: ['starter', 'elem1', 'elem2'],
+    });
+    setPhase('results');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // ---------------- SETUP: PAPER 01 – PAPER 16 ----------------
+  if (phase === 'setup') {
+    return (
+      <div className="space-y-5">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+            Official JFT-Basic CBT Blueprint · 50Q · 60 min
+          </div>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            Mock Exams <span className="font-jp font-semibold text-slate-600">もぎしけん</span>
+          </h1>
+          <p className="font-si mt-1 text-xs leading-relaxed text-slate-500">
+            සෑම ප්‍රශ්න පත්‍රයක්ම සැබෑ JFT-Basic CBT විභාගයේ ආකෘතියටම ප්‍රශ්න 50ක් සහ විනාඩි 60ක් ඇතුළත් සම්පූර්ණ විභාග වේ (Listening, Reading, Vocabulary, Conversation).
+          </p>
+        </div>
+
+        {/* Official 4-Section Blueprint */}
+        <div className="grid grid-cols-2 gap-2.5">
+          {OFFICIAL_SECTIONS.map((sec) => (
+            <div key={sec.id} className="rounded-2xl border border-slate-200 bg-white p-3.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-700">
+                <span>S{sec.number} · {sec.targetCount}Q</span>
+                <span className="font-mono-num">{sec.minutes} min</span>
+              </div>
+              <div className="font-jp mt-1 text-sm font-bold text-slate-900">{sec.jpTitle}</div>
+              <div className="text-[11px] text-slate-500">{sec.enTitle}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Pool Summary & Range Switcher */}
+        <div className="space-y-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+          <div className="flex items-center justify-between text-xs font-bold text-emerald-900">
+            <span>{papers.length} Full 50Q CBT Papers</span>
+            <span className="font-mono-num">{totalBankCount} Question Bank</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(
+              [
+                { id: 'all', label: `All (${papers.length})` },
+                { id: '1_8', label: 'Paper 01–08' },
+                { id: '9_16', label: 'Paper 09–16' },
+              ] as const
+            ).map((g) => (
+              <button
+                key={g.id}
+                onClick={() => setRangeFilter(g.id)}
+                className={`rounded-xl border py-2 text-[11px] font-bold transition ${
+                  rangeFilter === g.id
+                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    : 'border-emerald-200 bg-white text-emerald-800'
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Paper 01 – Paper 16 List */}
+        <div className="grid grid-cols-1 gap-3">
+          {visiblePapers.map((paper) => (
+            <div
+              key={paper.id}
+              className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-emerald-400"
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-bold uppercase tracking-wide text-emerald-700">
+                  {paper.badge}
+                </span>
+                <span className="font-mono-num font-semibold text-slate-500">
+                  {paper.questionCount} Qs · {paper.totalMinutes} min
+                </span>
+              </div>
+
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <h2 className="text-lg font-bold text-slate-900">{paper.title_en}</h2>
+                <span className="font-jp text-xs font-medium text-slate-400">{paper.title_jp}</span>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 font-mono-num text-[11px] text-slate-600">
+                <span className="rounded-lg bg-slate-100 px-2 py-1 font-semibold">
+                  S1: {paper.sections[0].items.length}
+                </span>
+                <span className="rounded-lg bg-slate-100 px-2 py-1 font-semibold">
+                  S2: {paper.sections[1].items.length}
+                </span>
+                <span className="rounded-lg bg-slate-100 px-2 py-1 font-semibold">
+                  S3: {paper.sections[2].items.length}
+                </span>
+                <span className="rounded-lg bg-slate-100 px-2 py-1 font-semibold">
+                  S4: {paper.sections[3].items.length}
+                </span>
+                <span className="ml-auto font-bold text-emerald-700">
+                  = {paper.questionCount}Q · {paper.totalMinutes}m
+                </span>
+              </div>
+
+              <button
+                onClick={() => startExam(paper)}
+                className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition active:scale-[0.99] hover:bg-emerald-500"
+              >
+                <Play className="h-4 w-4" />
+                Start {paper.title_en}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ---------------- RESULTS & TRI-LANGUAGE REVIEW ----------------
+  if (phase === 'results') {
+    const allItems = sectionsData.flatMap((s) => s.items);
+    const totalCorrect = allItems.filter((q) => answers[q.quiz_id] === q.correct_answer).length;
+    const scaledScore = allItems.length > 0 ? Math.round((totalCorrect / allItems.length) * 250) : 0;
+    const passed = scaledScore >= 200;
+
+    return (
+      <div className="space-y-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center">
+          <Trophy
+            className={`mx-auto h-11 w-11 ${passed ? 'text-emerald-600' : 'text-amber-500'}`}
+          />
+          <div className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {activePaper.title_en} · Pass Mark: 200 / 250
+          </div>
+          <h1 className="font-mono-num mt-1 text-4xl font-bold text-slate-900">
+            {scaledScore} <span className="text-xl text-slate-400">/ 250</span>
+          </h1>
+          <div
+            className={`mt-1.5 text-sm font-bold ${passed ? 'text-emerald-700' : 'text-amber-700'}`}
+          >
+            {passed ? 'PASS — A2 Standard Achieved (ごうかく)' : 'NOT PASSED — Keep Practicing'}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500">
+            {totalCorrect}/{allItems.length} correct · {formatDuration(elapsedTotal)}
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            {sectionsData.map((sec) => {
+              const secCorrect = sec.items.filter(
+                (q) => answers[q.quiz_id] === q.correct_answer,
+              ).length;
+              const pct = sec.items.length > 0 ? Math.round((secCorrect / sec.items.length) * 100) : 0;
+              return (
+                <div key={sec.def.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left">
+                  <div className="font-jp text-[11px] font-bold text-slate-800">
+                    S{sec.def.number}: {sec.def.jpTitle}
+                  </div>
+                  <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
+                    {secCorrect}/{sec.items.length}
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      style={{ width: `${pct}%` }}
+                      className={`h-full ${pct >= 80 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <button
+              onClick={() => startExam(activePaper)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-4 w-4" /> Retake {activePaper.title_en}
+            </button>
+            <button
+              onClick={() => setPhase('setup')}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
+            >
+              All Papers (01–16)
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          <h2 className="text-sm font-bold text-slate-900">
+            Answer Review (Japanese + Sinhala + English)
+          </h2>
+          {allItems.map((q, idx) => {
+            const chosenId = answers[q.quiz_id];
+            const chosenOpt = q.options.find((o) => o.id === chosenId);
+            const correctOpt = q.options.find((o) => o.id === q.correct_answer);
+            const ok = chosenId === q.correct_answer;
+            return (
+              <div key={q.quiz_id} className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="space-y-1">
+                    <div className="font-jp text-sm font-semibold leading-loose text-slate-900">
+                      <span className="font-mono-num mr-1.5 text-slate-400">#{idx + 1}</span>
+                      {renderJapaneseWithFurigana(q.question_japanese, true, q.question_furigana)}
+                    </div>
+                    <p className="font-si text-xs text-emerald-800">{q.question_sinhala}</p>
+                    <p className="text-[11px] text-slate-500">EN: {getEnglishQuestionHint(q)}</p>
+                  </div>
+                  {ok ? (
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                  ) : (
+                    <XCircle className="h-5 w-5 shrink-0 text-rose-600" />
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                  <span className={ok ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>
+                    Your answer: {chosenOpt ? chosenOpt.text : 'Skipped'}
+                  </span>
+                  {!ok && correctOpt && (
+                    <span className="font-semibold text-emerald-700">
+                      Correct: {correctOpt.text}
+                    </span>
+                  )}
+                </div>
+                {q.explanation_sinhala && (
+                  <p className="font-si mt-2 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-700">
+                    {q.explanation_sinhala}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // ---------------- RUNNING: REAL JFT-BASIC CBT (JAPANESE ONLY + FURIGANA) ----------------
+  const currentSec = sectionsData[sectionIdx];
+  const q = currentSec.items[questionIdx];
+  const isListeningSec = currentSec.def.id === 'listening';
+  const isReadingSec = currentSec.def.id === 'reading';
+  const isFlagged = Boolean(flagged[q.quiz_id]);
+  const answeredCount = currentSec.items.filter((item) => Boolean(answers[item.quiz_id])).length;
+  const totalExamAnswered = sectionsData.reduce(
+    (sum, s) => sum + s.items.filter((item) => Boolean(answers[item.quiz_id])).length,
+    0,
+  );
+  const totalExamQs = sectionsData.reduce((sum, s) => sum + s.items.length, 0);
+
+  return (
+    <div className="space-y-3.5">
+      {/* Real Prometric-style CBT Header */}
+      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3">
+          <div>
+            <div className="font-jp flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+              <span>{activePaper.title_en}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                セクション {sectionIdx + 1}/{sectionsData.length}：{currentSec.def.jpTitle}
+              </span>
+            </div>
+            <div className="font-jp mt-0.5 text-[11px] text-slate-300">
+              もんだい <span className="font-mono-num font-bold text-white">{questionIdx + 1}</span>/{currentSec.items.length}
+              <span className="mx-1.5 text-slate-600">|</span>
+              かいとう: <span className="font-mono-num">{answeredCount}/{currentSec.items.length}</span>
+              <span className="mx-1.5 text-slate-600">|</span>
+              ぜんぶ: <span className="font-mono-num">{totalExamAnswered}/{totalExamQs}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono-num text-sm font-bold ${
+                sectionTimeLeft < 60
+                  ? 'border-rose-500 bg-rose-500/20 text-rose-200'
+                  : 'border-slate-700 bg-slate-800 text-white'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              {formatDuration(sectionTimeLeft)}
+            </div>
+            <button
+              onClick={() => setConfirmEndSection(true)}
+              className="font-jp rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-500 whitespace-nowrap"
+            >
+              {sectionIdx < sectionsData.length - 1 ? 'つぎへ' : 'おわる'}
+            </button>
+          </div>
+        </div>
+
+        {/* Inline CBT Section End Confirmation */}
+        {confirmEndSection && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 bg-slate-800 px-3.5 py-2.5 text-xs">
+            <span className="font-jp font-medium text-amber-200">
+              {sectionIdx < sectionsData.length - 1
+                ? 'このセクションを おわりますか？（まえに もどれません）'
+                : 'テストを しゅうりょうして けっかを みますか？'}
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={sectionIdx < sectionsData.length - 1 ? advanceSection : finalizeExam}
+                className="font-jp rounded-lg bg-emerald-600 px-3 py-1 font-bold text-white hover:bg-emerald-500"
+              >
+                はい
+              </button>
+              <button
+                onClick={() => setConfirmEndSection(false)}
+                className="font-jp rounded-lg border border-slate-600 px-3 py-1 font-semibold text-slate-200 hover:bg-slate-700"
+              >
+                もどる
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Question Number Map */}
+      <aside className="rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="font-jp mb-2 flex items-center justify-between text-[11px] font-bold text-slate-700">
+          <span>もんだい いちらん</span>
+          <span className="font-mono-num text-slate-400">
+            S{sectionIdx + 1} · {currentSec.items.length}Q
+          </span>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {currentSec.items.map((item, idx) => {
+            const isCur = idx === questionIdx;
+            const isDone = Boolean(answers[item.quiz_id]);
+            const isFl = Boolean(flagged[item.quiz_id]);
+            return (
+              <button
+                key={item.quiz_id}
+                onClick={() => {
+                  stopSpeaking();
+                  setQuestionIdx(idx);
+                }}
+                className={`relative h-8 rounded-lg border font-mono-num text-xs font-bold transition ${
+                  isCur
+                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    : isDone
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                {idx + 1}
+                {isFl && (
+                  <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-white" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="font-jp mt-2.5 flex items-center gap-4 border-t border-slate-100 pt-2 text-[10px] text-slate-500">
+          <span className="flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-xs border border-emerald-200 bg-emerald-50" /> かいとうずみ
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> みなおす
+          </span>
+        </div>
+      </aside>
+
+      {/* Main CBT Question Sheet — Japanese Only with Furigana */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="font-jp mb-3 border-b border-slate-100 pb-2 text-xs font-bold text-slate-500">
+          もんだい {questionIdx + 1}
+        </div>
+
+        {isListeningSec && q.audio_script_japanese && (
+          <AudioPlayerWidget
+            scriptJapanese={q.audio_script_japanese}
+            allowTranscript={false}
+            showSinhala={false}
+            maxPlays={2}
+          />
+        )}
+
+        {(isReadingSec || q.has_image) && !q.quiz_id.startsWith('jft_latest_rd_') && (
+          <ReadingDocumentCard quiz={q} japaneseOnly />
+        )}
+
+        {/* Question Prompt: Japanese ONLY with Furigana */}
+        <div className="font-jp mt-4 whitespace-pre-line text-base font-bold leading-loose text-slate-900">
+          {renderJapaneseWithFurigana(
+            stripNonJapanese(q.question_japanese),
+            true,
+            q.question_furigana,
+          )}
+        </div>
+
+        {/* Options: Japanese ONLY with Furigana */}
+        <div className="mt-5 space-y-2">
+          {q.options.map((opt, idx) => {
+            const selected = answers[q.quiz_id] === opt.id;
+            const cleanJp = splitOptionText(opt.text).jp;
+            const displayOpt =
+              opt.id === 'True' ? '◯' : opt.id === 'False' ? '✕' : String(idx + 1);
+            return (
+              <button
+                key={opt.id}
+                onClick={() => setAnswers((prev) => ({ ...prev, [q.quiz_id]: opt.id }))}
+                className={`flex w-full items-center gap-3 rounded-xl border-2 px-3.5 py-3 text-left transition ${
+                  selected
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                    : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300'
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                    selected ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {displayOpt}
+                </span>
+                <span className="font-jp text-sm font-medium leading-loose">
+                  {renderJapaneseWithFurigana(cleanJp, true)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Prometric Bottom Controls */}
+        <div className="mt-6 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+          <button
+            disabled={questionIdx === 0}
+            onClick={() => {
+              stopSpeaking();
+              setQuestionIdx((i) => Math.max(0, i - 1));
+            }}
+            className="font-jp inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" /> まえへ
+          </button>
+
+          <button
+            onClick={() =>
+              setFlagged((prev) => ({ ...prev, [q.quiz_id]: !prev[q.quiz_id] }))
+            }
+            className={`font-jp inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+              isFlagged
+                ? 'border-amber-400 bg-amber-50 text-amber-800'
+                : 'border-slate-200 bg-white text-slate-600'
+            }`}
+          >
+            <Flag className="h-3.5 w-3.5" />
+            {isFlagged ? 'みなおし' : 'チェック'}
+          </button>
+
+          {questionIdx < currentSec.items.length - 1 ? (
+            <button
+              onClick={() => {
+                stopSpeaking();
+                setQuestionIdx((i) => i + 1);
+              }}
+              className="font-jp inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+            >
+              つぎへ <ChevronRight className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              onClick={() => setConfirmEndSection(true)}
+              className="font-jp rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+            >
+              {sectionIdx < sectionsData.length - 1 ? 'しゅうりょう' : 'けっか'}
+            </button>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};

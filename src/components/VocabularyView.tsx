@@ -1,0 +1,621 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Headphones,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react';
+import type { AudioTrack, BookId, VocabRecord } from '../types';
+import { BOOK_META } from '../utils/format';
+import { speakJapanese } from '../utils/speech';
+
+interface VocabularyViewProps {
+  vocabulary: VocabRecord[];
+  audioTracks: AudioTrack[];
+  mastered: string[];
+  onToggleMastered: (id: string) => void;
+  onOpenSensei: (topic: string, studiedText: string) => void;
+}
+
+const PAGE_SIZE = 24;
+
+export const VocabularyView: React.FC<VocabularyViewProps> = ({
+  vocabulary,
+  audioTracks,
+  mastered,
+  onToggleMastered,
+  onOpenSensei,
+}) => {
+  const [book, setBook] = useState<'all' | BookId>('starter');
+  const [search, setSearch] = useState('');
+  const [lessonFilter, setLessonFilter] = useState<string>('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'core' | 'kanji' | 'quiz'>('all');
+  const [mode, setMode] = useState<'list' | 'flashcard'>('list');
+  const [page, setPage] = useState(0);
+  const [cardIdx, setCardIdx] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [lightboxWord, setLightboxWord] = useState<VocabRecord | null>(null);
+  const [activeAudioUrl, setActiveAudioUrl] = useState<string | null>(null);
+  const [activeAudioLabel, setActiveAudioLabel] = useState<string>('');
+
+  const byBookCounts = useMemo(
+    () => ({
+      starter: vocabulary.filter((w) => w.book_id === 'starter').length,
+      elem1: vocabulary.filter((w) => w.book_id === 'elem1').length,
+      elem2: vocabulary.filter((w) => w.book_id === 'elem2').length,
+    }),
+    [vocabulary],
+  );
+
+  const bookWords = useMemo(
+    () => (book === 'all' ? vocabulary : vocabulary.filter((w) => w.book_id === book)),
+    [vocabulary, book],
+  );
+
+  const lessons = useMemo(
+    () => [...new Set(bookWords.map((w) => w.lesson))].sort((a, b) => a - b),
+    [bookWords],
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return bookWords.filter((w) => {
+      if (lessonFilter !== 'all' && w.lesson !== Number(lessonFilter)) return false;
+      if (sourceFilter !== 'all' && w.source !== sourceFilter) return false;
+      if (!q) return true;
+      return (
+        w.jp.toLowerCase().includes(q) ||
+        w.furigana.toLowerCase().includes(q) ||
+        w.romaji.toLowerCase().includes(q) ||
+        w.en.toLowerCase().includes(q) ||
+        w.si.toLowerCase().includes(q) ||
+        w.topic.toLowerCase().includes(q)
+      );
+    });
+  }, [bookWords, lessonFilter, sourceFilter, search]);
+
+  const bookAudioTracks = useMemo(
+    () =>
+      audioTracks.filter((t) => {
+        if (t.type !== 'vocabulary') return false;
+        if (book !== 'all' && t.book_id !== book) return false;
+        if (lessonFilter !== 'all' && t.lesson !== Number(lessonFilter)) return false;
+        return true;
+      }),
+    [audioTracks, book, lessonFilter],
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const pageSlice = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const safeCardIdx = Math.min(cardIdx, Math.max(0, filtered.length - 1));
+  const currentCard = filtered[safeCardIdx];
+
+  const resetFilters = () => {
+    setSearch('');
+    setLessonFilter('all');
+    setSourceFilter('all');
+    setPage(0);
+    setCardIdx(0);
+    setFlipped(false);
+  };
+
+  const triggerSenseiReview = () => {
+    const sample = filtered
+      .slice(0, 12)
+      .map((w) => `${w.jp}${w.furigana ? ` (${w.furigana})` : ''} = ${w.si}`)
+      .join('\n');
+    const topic = `${book === 'all' ? 'All Books (A1–A2)' : BOOK_META[book].short}${
+      lessonFilter !== 'all' ? ` · Lesson ${lessonFilter}` : ''
+    }`;
+    onOpenSensei(`Vocabulary · ${topic}`, sample);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+            Irodori · 54 Lessons Word Bank
+          </div>
+          <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">
+            Vocabulary <span className="font-jp font-semibold text-slate-700">ことば</span>
+          </h1>
+        </div>
+        <button
+          onClick={triggerSenseiReview}
+          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition active:scale-95"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Sensei Review
+        </button>
+      </div>
+
+      {/* Official Irodori Vocabulary Summary Table (A1 + A2 = 54 lessons / 3,633 target) */}
+      <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-white">
+        <div className="flex items-center justify-between bg-emerald-600 px-3.5 py-2.5 text-white">
+          <span className="font-si text-xs font-bold">Irodori Vocabulary සාරාංශය (පාඩම් 54)</span>
+          <a
+            href="https://www.irodori.jpf.go.jp/en/resources.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-100 underline"
+          >
+            Official PDFs <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[11px]">
+            <thead className="border-b border-slate-100 bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-3 py-2 font-semibold">පොත (Book)</th>
+                <th className="px-2 py-2 font-semibold">මට්ටම</th>
+                <th className="px-2 py-2 font-semibold">පාඩම්</th>
+                <th className="px-2 py-2 text-right font-semibold">නිල ඉලක්කය</th>
+                <th className="px-3 py-2 text-right font-semibold text-emerald-700">ඇප් එකේ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 font-si">
+              <tr>
+                <td className="px-3 py-2 font-semibold text-slate-800">Book 1: Starter (入門)</td>
+                <td className="px-2 py-2 font-mono-num text-slate-600">A1</td>
+                <td className="px-2 py-2 text-slate-600">18</td>
+                <td className="px-2 py-2 text-right font-mono-num text-slate-600">~1,182</td>
+                <td className="px-3 py-2 text-right font-mono-num font-bold text-emerald-700">
+                  {byBookCounts.starter}
+                </td>
+              </tr>
+              <tr>
+                <td className="px-3 py-2 font-semibold text-slate-800">Book 2: Elementary 1 (初級1)</td>
+                <td className="px-2 py-2 font-mono-num text-slate-600">A2</td>
+                <td className="px-2 py-2 text-slate-600">18</td>
+                <td className="px-2 py-2 text-right font-mono-num text-slate-600" rowSpan={2}>
+                  ~2,451
+                </td>
+                <td className="px-3 py-2 text-right font-mono-num font-bold text-emerald-700">
+                  {byBookCounts.elem1}
+                </td>
+              </tr>
+              <tr>
+                <td className="px-3 py-2 font-semibold text-slate-800">Book 3: Elementary 2 (初級2)</td>
+                <td className="px-2 py-2 font-mono-num text-slate-600">A2</td>
+                <td className="px-2 py-2 text-slate-600">18</td>
+                <td className="px-3 py-2 text-right font-mono-num font-bold text-emerald-700">
+                  {byBookCounts.elem2}
+                </td>
+              </tr>
+              <tr className="bg-emerald-50/70 font-bold">
+                <td className="px-3 py-2 text-emerald-950">මුළු එකතුව (Total)</td>
+                <td className="px-2 py-2 font-mono-num text-emerald-900">A1+A2</td>
+                <td className="px-2 py-2 text-emerald-900">54</td>
+                <td className="px-2 py-2 text-right font-mono-num text-emerald-900">3,633</td>
+                <td className="px-3 py-2 text-right font-mono-num text-emerald-700">
+                  {vocabulary.length}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-emerald-100 bg-emerald-50/40 px-3.5 py-2 text-[10px] leading-relaxed text-slate-600 font-si">
+          ඇප් එකේ ඇති සත්‍ය වචන <strong className="text-emerald-800">{vocabulary.length}</strong> කටම රූප සහ නිල MP3 ශ්‍රව්‍ය පට (220 MP3s) සම්බන්ධ කර ඇත. ඉතිරි වචන නිල Japan Foundation PDF ගොනුවලින් බාගත කළ හැක.
+        </div>
+      </div>
+
+      {/* Filters & Controls */}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+            <div className="font-mono-num text-lg font-bold text-emerald-700">
+              {mastered.length} / {vocabulary.length}
+            </div>
+            <div className="text-[10px] font-medium text-slate-500">Words mastered</div>
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+            <div className="font-mono-num text-lg font-bold text-slate-900">
+              {bookAudioTracks.length} MP3
+            </div>
+            <div className="text-[10px] font-medium text-slate-500">Official audio tracks</div>
+          </div>
+        </div>
+
+        {/* Book Tabs */}
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+          {(
+            [
+              { id: 'all', label: `All (${vocabulary.length})` },
+              { id: 'starter', label: `Starter (${byBookCounts.starter})` },
+              { id: 'elem1', label: `Elem 1 (${byBookCounts.elem1})` },
+              { id: 'elem2', label: `Elem 2 (${byBookCounts.elem2})` },
+            ] as const
+          ).map((b) => (
+            <button
+              key={b.id}
+              onClick={() => {
+                setBook(b.id);
+                setLessonFilter('all');
+                setPage(0);
+                setCardIdx(0);
+                setFlipped(false);
+              }}
+              className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+                book === b.id
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
+                  : 'border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              {b.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+              setCardIdx(0);
+            }}
+            placeholder="Search Japanese, furigana, romaji, Sinhala, English..."
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+
+        {/* Selects + Mode Toggle */}
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            value={lessonFilter}
+            onChange={(e) => {
+              setLessonFilter(e.target.value);
+              setPage(0);
+              setCardIdx(0);
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none"
+          >
+            <option value="all">All lessons (1–18)</option>
+            {lessons.map((l) => (
+              <option key={l} value={l}>
+                Lesson {l}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sourceFilter}
+            onChange={(e) => {
+              setSourceFilter(e.target.value as 'all' | 'core' | 'kanji' | 'quiz');
+              setPage(0);
+              setCardIdx(0);
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none"
+          >
+            <option value="all">All types</option>
+            <option value="core">Core Words</option>
+            <option value="kanji">Kanji Words</option>
+            <option value="quiz">Quiz Phrases</option>
+          </select>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
+            <button
+              onClick={() => setMode('list')}
+              className={`rounded-lg px-3 py-1 transition ${
+                mode === 'list' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              Cards
+            </button>
+            <button
+              onClick={() => {
+                setMode('flashcard');
+                setFlipped(false);
+              }}
+              className={`rounded-lg px-3 py-1 transition ${
+                mode === 'flashcard' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              Flashcards
+            </button>
+          </div>
+          <button
+            onClick={resetFilters}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600"
+          >
+            <RotateCcw className="h-3 w-3" /> Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Inline Official Word List MP3 Player */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+            <Headphones className="h-4 w-4 text-emerald-600" />
+            Official MP3 Tracks ({bookAudioTracks.length})
+          </div>
+          {activeAudioLabel && (
+            <span className="truncate text-[11px] font-medium text-emerald-700">
+              {activeAudioLabel.replace('Word List ', '')}
+            </span>
+          )}
+        </div>
+        {activeAudioUrl && (
+          <audio src={activeAudioUrl} controls autoPlay className="mt-2.5 w-full" />
+        )}
+        <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
+          {bookAudioTracks.slice(0, 24).map((t) => (
+            <button
+              key={t.id}
+              onClick={() => {
+                setActiveAudioUrl(t.url);
+                setActiveAudioLabel(t.label);
+              }}
+              className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap ${
+                activeAudioUrl === t.url
+                  ? 'border-emerald-500 bg-emerald-600 text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+            >
+              {t.label.replace('Word List ', '')}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Content */}
+      {filtered.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          No vocabulary words match your filters.
+        </div>
+      ) : mode === 'flashcard' && currentCard ? (
+        <div className="space-y-3">
+          <div className="text-center text-xs font-semibold text-slate-500">
+            Card <span className="font-mono-num">{safeCardIdx + 1}</span> / {filtered.length}
+          </div>
+          <button
+            onClick={() => setFlipped((f) => !f)}
+            className="flex min-h-[260px] w-full flex-col items-center justify-center rounded-3xl border-2 border-emerald-200 bg-white p-6 text-center shadow-xs transition active:scale-[0.99]"
+          >
+            {!flipped ? (
+              <>
+                {currentCard.image_url && (
+                  <img
+                    src={currentCard.image_url}
+                    alt={currentCard.jp}
+                    referrerPolicy="no-referrer"
+                    className="mb-3 h-24 w-24 rounded-2xl border border-slate-100 bg-slate-50 object-contain p-1.5"
+                  />
+                )}
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  {BOOK_META[currentCard.book_id].short} · L{currentCard.lesson}
+                </div>
+                <div className="font-jp mt-1 text-2xl font-bold text-slate-900">
+                  {currentCard.jp}
+                </div>
+                {currentCard.furigana && (
+                  <div className="font-jp mt-1 text-sm text-emerald-700">
+                    {currentCard.furigana}
+                  </div>
+                )}
+                <div className="mt-4 text-[11px] font-medium text-slate-400">
+                  Tap card to reveal Sinhala &amp; English
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="font-jp text-lg font-bold text-slate-700">{currentCard.jp}</div>
+                <div className="font-si mt-2 text-2xl font-bold text-emerald-700">
+                  {currentCard.si}
+                </div>
+                <div className="mt-1 text-sm font-medium text-slate-600">{currentCard.en}</div>
+                {currentCard.romaji && (
+                  <div className="mt-1 text-xs text-slate-400">{currentCard.romaji}</div>
+                )}
+              </>
+            )}
+          </button>
+
+          <div className="flex items-center justify-between gap-2">
+            <button
+              disabled={safeCardIdx === 0}
+              onClick={() => {
+                setFlipped(false);
+                setCardIdx((i) => Math.max(0, i - 1));
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" /> Prev
+            </button>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => speakJapanese(currentCard.furigana || currentCard.jp, 0.85)}
+                className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-700"
+                title="Speak word"
+              >
+                <Volume2 className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => onToggleMastered(currentCard.id)}
+                className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold ${
+                  mastered.includes(currentCard.id)
+                    ? 'bg-emerald-600 text-white'
+                    : 'border border-emerald-300 bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {mastered.includes(currentCard.id) ? 'Mastered' : 'Mark Done'}
+              </button>
+            </div>
+
+            <button
+              disabled={safeCardIdx >= filtered.length - 1}
+              onClick={() => {
+                setFlipped(false);
+                setCardIdx((i) => Math.min(filtered.length - 1, i + 1));
+              }}
+              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white disabled:opacity-40"
+            >
+              Next <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Showing <strong className="text-slate-800">{filtered.length}</strong> words
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                disabled={safePage === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                className="rounded-lg border border-slate-200 bg-white p-1.5 disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="font-mono-num text-[11px] font-semibold">
+                {safePage + 1} / {totalPages}
+              </span>
+              <button
+                disabled={safePage >= totalPages - 1}
+                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                className="rounded-lg border border-slate-200 bg-white p-1.5 disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5">
+            {pageSlice.map((w) => {
+              const isDone = mastered.includes(w.id);
+              return (
+                <div
+                  key={w.id}
+                  className={`rounded-2xl border p-3 transition ${
+                    isDone ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-white'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {w.image_url && (
+                      <button
+                        onClick={() => setLightboxWord(w)}
+                        className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-1"
+                      >
+                        <img
+                          src={w.image_url}
+                          alt={w.jp}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-contain"
+                        />
+                      </button>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[10px] font-semibold text-slate-400">
+                          {BOOK_META[w.book_id].short} · L{w.lesson} · {w.source.toUpperCase()}
+                        </span>
+                        <button
+                          onClick={() => onToggleMastered(w.id)}
+                          className={`shrink-0 ${
+                            isDone ? 'text-emerald-600' : 'text-slate-300 hover:text-emerald-500'
+                          }`}
+                          title="Mark mastered"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="font-jp mt-0.5 text-base font-bold leading-snug text-slate-900">
+                        {w.jp}
+                      </div>
+                      {(w.furigana || w.romaji) && (
+                        <div className="text-[11px] text-emerald-700">
+                          <span className="font-jp">{w.furigana}</span>
+                          {w.romaji ? ` · ${w.romaji}` : ''}
+                        </div>
+                      )}
+                      <div className="font-si mt-1 text-xs font-semibold text-emerald-800">
+                        {w.si}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-500">{w.en}</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => speakJapanese(w.jp, 0.85)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-700"
+                          >
+                            <Volume2 className="h-3 w-3" /> Say
+                          </button>
+                          {w.audio_url && (
+                            <button
+                              onClick={() => {
+                                setActiveAudioUrl(w.audio_url);
+                                setActiveAudioLabel(w.audio_label || `L${w.lesson} Audio`);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-800"
+                            >
+                              <Headphones className="h-3 w-3" /> MP3
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Image Lightbox Modal */}
+      {lightboxWord && lightboxWord.image_url && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 p-4 backdrop-blur-xs"
+          onClick={() => setLightboxWord(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl bg-white p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-jp text-base font-bold text-slate-900">
+                {lightboxWord.jp}
+              </span>
+              <button
+                onClick={() => setLightboxWord(null)}
+                className="rounded-lg p-1 text-slate-500"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <img
+              src={lightboxWord.image_url}
+              alt={lightboxWord.jp}
+              referrerPolicy="no-referrer"
+              className="mt-3 max-h-[55vh] w-full rounded-2xl border border-slate-100 bg-slate-50 object-contain p-2"
+            />
+            <div className="font-si mt-3 text-center text-sm font-bold text-emerald-700">
+              {lightboxWord.si}
+            </div>
+            <div className="text-center text-xs text-slate-500">{lightboxWord.en}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
