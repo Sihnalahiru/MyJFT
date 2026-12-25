@@ -109,7 +109,7 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
               className="pointer-events-none relative z-10 h-full w-full select-none object-contain"
             />
           ) : (
-            <span className="font-jp relative z-10 text-8xl font-bold text-slate-800">
+            <span className="font-jp relative z-10 text-7xl font-bold text-slate-800">
               {kanji}
             </span>
           )}
@@ -121,12 +121,12 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
 
       {/* Interactive Practice Canvas */}
       <div className="flex flex-col">
-        <div className="mb-1.5 flex items-center justify-between">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-600">Trace &amp; Practice</span>
           <div className="relative z-20 flex items-center gap-2">
             <button
               type="button"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowGuide((g) => !g); }}
+              onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); setShowGuide((g) => !g); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
               title="Toggle guide"
               aria-label="Toggle guide"
               aria-pressed={showGuide}
@@ -138,7 +138,7 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
             </button>
             <button
               type="button"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleUndo(); }}
+              onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); handleUndo(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
               disabled={history.length === 0}
               title="Undo stroke"
               aria-label="Undo stroke"
@@ -148,7 +148,7 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
             </button>
             <button
               type="button"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); clearCanvas(); }}
+              onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); clearCanvas(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
               title="Clear pad"
               aria-label="Clear pad"
               className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700 touch-manipulation"
@@ -162,7 +162,7 @@ export const KanjiStrokePad: React.FC<KanjiStrokePadProps> = ({ kanji }) => {
           onDoubleClick={(e) => e.preventDefault()}
         >
           {showGuide && (
-            <span className="font-jp pointer-events-none absolute inset-0 flex items-center justify-center text-8xl font-bold text-slate-200/80 select-none">
+            <span className="font-jp pointer-events-none absolute inset-0 flex items-center justify-center text-7xl font-bold text-slate-200/80 select-none">
               {kanji}
             </span>
           )}

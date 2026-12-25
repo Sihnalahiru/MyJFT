@@ -370,7 +370,7 @@ export function buildBalancedMockPapers(quizzes: NormalizedQuiz[]): BuiltExamPap
   }));
 
   const pools: Record<ExamSectionDef['id'], NormalizedQuiz[]> = {
-    script_vocab: interleaveByStride([...svIrodori, ...bankBuckets.script_vocab, ...latestSv, ...KANJI_PAPER_MOCK], 7),
+    script_vocab: interleaveByStride([...svIrodori, ...bankBuckets.script_vocab, ...latestSv], 7),
     // Conversation situation questions woven through section 2 so every
     // paper contains several (not just whichever the stride lands on).
     conv_expr: (() => {
@@ -402,6 +402,18 @@ export function buildBalancedMockPapers(quizzes: NormalizedQuiz[]): BuiltExamPap
       // every paper keeps its conversation questions.
       const offset =
         def.id === 'conv_expr' ? (i * def.targetCount) % 96 : i * def.targetCount;
+      if (def.id === 'script_vocab') {
+        // Guarantee 4 of Lahiru's kanji questions in every paper's S1
+        // (rotating through all 39), rest from the general pool: 4+9=13.
+        const kanjiSeed: NormalizedQuiz[] = [];
+        for (let k = 0; k < 4; k++) {
+          const q = KANJI_PAPER_MOCK[(i * 4 + k) % KANJI_PAPER_MOCK.length];
+          if (!usedIds.has(q.quiz_id)) { usedIds.add(q.quiz_id); kanjiSeed.push(q); }
+        }
+        const rest = pickUniqueFromPool(pool, offset, def.targetCount - kanjiSeed.length, usedIds);
+        const items = [...rest.slice(0, 4), ...kanjiSeed, ...rest.slice(4)];
+        return { def, items };
+      }
       const items = pickUniqueFromPool(pool, offset, def.targetCount, usedIds);
       return { def, items };
     });

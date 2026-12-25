@@ -938,6 +938,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
       </section>
+      <p className="pt-2 text-center text-[10px] font-medium text-slate-400">MyJFT v2026.12.22-zoomfix</p>
     </div>
   );
 };

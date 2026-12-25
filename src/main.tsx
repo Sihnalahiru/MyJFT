@@ -49,6 +49,7 @@ class AppErrorBoundary extends React.Component<
   }
 }
 
+installZoomGuard();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AppErrorBoundary>
@@ -72,6 +73,7 @@ function installZoomGuard() {
   document.addEventListener('gesturechange', prevent, { passive: false });
   document.addEventListener('gestureend', prevent, { passive: false });
   document.addEventListener('dblclick', prevent, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
   let lastTapEnd = 0;
   let startX = 0;
@@ -111,8 +113,6 @@ function installZoomGuard() {
     { passive: false },
   );
 }
-installZoomGuard();
-
 /*
  * PWA updates: check for a new service worker on load, on focus/visibility
  * return and every minute, and show a visible update banner instead of

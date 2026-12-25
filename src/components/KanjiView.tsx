@@ -415,12 +415,12 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
       {/* KANJI DETAIL MODAL WITH STROKE ORDER, PRACTICE PAD & SINHALA BREAKDOWN */}
       {detailKanji && detailBreakdown && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/70 p-3 touch-pan-y select-none [-webkit-touch-callout:none] sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden overscroll-none bg-slate-950/70 p-3 touch-none select-none [-webkit-touch-callout:none] sm:items-center sm:p-4"
           onClick={(e) => { if (e.target === e.currentTarget) setDetailKanji(null); }}
           onDoubleClick={(e) => e.preventDefault()}
         >
           <div
-            className="relative z-10 my-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl touch-manipulation sm:p-6"
+            className="relative z-10 my-auto max-h-[94dvh] w-full max-w-2xl overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl touch-pan-y sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
@@ -450,6 +450,7 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
               </button>
             </div>
 
+            <div className="mt-2 text-right text-[10px] font-medium text-slate-400">v2026.12.22-zoomfix</div>
             {/* Matched Visual Illustration (Audited Real Irodori Art + Mnemonic Anchor) */}
             <div className="mt-4 space-y-2.5">
               {(() => {
